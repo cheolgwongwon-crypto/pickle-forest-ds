@@ -5,7 +5,6 @@ on:
     branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -15,81 +14,29 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Host checks (rolling-log 3D + 5 chapters + fishing + furniture + save PKFR + pet link + Johab 11,172 syllables)
+      - uses: actions/checkout@v4
+      - name: Host checks
         run: |
           gcc -std=c99 -O2 -Wall -Wextra -Werror -o preview tools/preview.c source/game.c source/render.c source/ui.c source/gfx.c
           ./preview checks
           ./preview fuzz 20000
           python3 tools/check_kr_font.py
           gcc -std=c99 -O2 -Wall -Wextra -Werror -DARM9 -I tools/nds_stub -c source/main.c -o main_check.o
-
-      - name: Build ROM with devkitARM (devkitpro/devkitarm)
-        run: |
-          docker run --rm \
-            -v "$GITHUB_WORKSPACE:/work" \
-            -w /work \
-            devkitpro/devkitarm:latest \
-            make -j"$(nproc)"
-
-      - name: Verify ROM output
-        run: |
-          test -s pickle-forest-ds.nds
-          ls -l pickle-forest-ds.nds
-          sha256sum pickle-forest-ds.nds | tee pickle-forest-ds.nds.sha256
-
-      - name: Upload ROM artifact
-        uses: actions/upload-artifact@v4
+      - name: Build ROM
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work devkitpro/devkitarm:latest make -j"$(nproc)"
+      - name: Checksum
+        run: test -s pickle-forest-ds.nds && sha256sum pickle-forest-ds.nds | tee pickle-forest-ds.nds.sha256
+      - uses: actions/upload-artifact@v4
         with:
           name: pickle-forest-ds-nds
           path: |
             pickle-forest-ds.nds
             pickle-forest-ds.nds.sha256
-          if-no-files-found: error
-
-      - name: Publish GitHub Release (tags v*)
+      - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
         with:
-          name: PICKLE FOREST DS ${{ github.ref_name }} — 모여봐요 피클의 숲 DS
+          name: PICKLE FOREST DS ${{ github.ref_name }}
           files: |
             pickle-forest-ds.nds
             pickle-forest-ds.nds.sha256
-          body: |
-            ## 🌳 PICKLE FOREST DS ${{ github.ref_name }} — 모여봐요 피클의 숲 DS
-
-            devkitARM + libnds v2로 자동 빌드된 `.nds` 홈브루 ROM입니다.
-            놀동숲(Wild World) 스타일 **롤링로그 3D 마을**에서 14자음 피클(`ㄱ`~`ㅎ`) 친구들과
-            함께하는 5장 이야기 어드벤처 "사라진 조합의 별빛을 찾아서"!
-
-            ### 내려받기
-            - **`pickle-forest-ds.nds`** — ROM 본체 (TWiLight Menu++ 등에서 실행)
-            - `pickle-forest-ds.nds.sha256` — 체크섬
-
-            ### DSi에 넣는 방법 (TWiLight Menu++)
-            1. 위 `.nds` 파일을 내려받습니다.
-            2. SD카드의 `sd:/roms/nds/` 폴더에 복사합니다. (폴더가 없으면 만드세요)
-            3. DSi에서 TWiLight Menu++를 실행하고 목록에서 **PICKLE FOREST DS**를 선택합니다.
-
-            에뮬레이터(melonDS, DeSmuME, Lemuroid 등)에서는 파일을 열기만 하면 됩니다.
-
-            ### 게임 내용
-            - **도착 장면**: 석양 숲길 숲 버스에서 ㅌ 트래버가 이름/마을 이름/모자 색을 물어봐요 (직접 입력 피커 포함!)
-            - **상단 화면 — 롤링로그 3D**: 곡면 지평선 아치, 하늘·해·달·별·구름, 지붕 달린 3D 집들·상점(`ㄴ`)·서버실(`ㅋ`)·코티지 6채·`420 등대`·`조합의 나무`,
-              흔들리는 나무, 그림자, 낮/노을/밤 색조, 창문 불빛, 회전 등대 불빛, 반짝이는 연못 + `-2어` 그림자, 14명의 자음 피클 빌보드!
-            - **하단 화면**: 미니맵·챕터/퀘스트·가방 요약·퀵 버튼 4개(`가방·도감·행동·저장`), 대화 초상화(표정/눈깜빡/바운스)+타자기+선택지,
-              낚시 미니게임(`!`가 뜨면 타이밍 바 금색 칸에서 A/터치 → `-2어`·`황금 420 붕어`!), 우리 집 가구 4종(`책상·침대·어항(-2어)·미니 서버`) 구매/배치,
-              피클 도감(14자음 역할·우정 하트·좋아하는 말), 엔딩 크레딧!
-            - **5장 스토리**: 도착 → 세 개의 조각(라임·소나·도토리) → 420 등대 복구(ㅋ 키보드·ㄴ 니은이) → 별빛 축제 준비(인사 6명 + ㅇ 오목이 수수께끼) → 조합의 별빛 축제(14자음 노래 → 불꽃놀이 → "우리는 다 만들지 않는다. 우리는 조합한다.") → 자유 놀이!
-            - **숨은 황금 420**: 등대가 켜진 뒤 등대 옆을 지나가거나 타이틀에서 `L+R+X+Y`!
-            - **세이브** `pickle_forest.sav` (`PKFR` v1 + CRC32 + 원자적 쓰기) + **`trevor_pet.sav` 읽기 전용 연동**(주인 이름 + 펫 폼 배지)
-            - **사운드**: PSG 칩튠 발소리·대화 블립·아이템 차임·물보라·챕터 팡파르·불꽃놀이, SELECT 음소거
-
-            ### 조작
-            - 십자키 이동 · A 행동 · B 닫기 · X 가방 · Y 도감 · SELECT 소리 ON/OFF · 타이틀 L+R+X+Y 황금 420
-            - 터치: 타이틀/퀵 버튼/초이스/낚시/가구/도감/피커
-
-            자세한 설명은 [README](https://github.com/${{ github.repository }}#readme)를 참고하세요.
-          generate_release_notes: false
+          generate_release_notes: true
