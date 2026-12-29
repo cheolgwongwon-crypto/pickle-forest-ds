@@ -1,0 +1,42 @@
+name: Build NDS ROM
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host checks
+        run: |
+          gcc -std=c99 -O2 -Wall -Wextra -Werror -o preview tools/preview.c source/game.c source/render.c source/ui.c source/gfx.c
+          ./preview checks
+          ./preview fuzz 20000
+          python3 tools/check_kr_font.py
+          gcc -std=c99 -O2 -Wall -Wextra -Werror -DARM9 -I tools/nds_stub -c source/main.c -o main_check.o
+      - name: Build ROM
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work devkitpro/devkitarm:latest make -j"$(nproc)"
+      - name: Checksum
+        run: test -s pickle-forest-ds.nds && sha256sum pickle-forest-ds.nds | tee pickle-forest-ds.nds.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pickle-forest-ds-nds
+          path: |
+            pickle-forest-ds.nds
+            pickle-forest-ds.nds.sha256
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: PICKLE FOREST DS ${{ github.ref_name }}
+          files: |
+            pickle-forest-ds.nds
+            pickle-forest-ds.nds.sha256
+          generate_release_notes: true
