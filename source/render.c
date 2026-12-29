@@ -1458,9 +1458,12 @@ void tint_fb_local(uint16_t *fb, int tr, int tg, int tb, int t)
         r += ((tr - r) * t) >> 4;
         g += ((tg - g) * t) >> 4;
         b += ((tb - b) * t) >> 4;
-        if (r < 0) r = 0; if (r > 31) r = 31;
-        if (g < 0) g = 0; if (g > 31) g = 31;
-        if (b < 0) b = 0; if (b > 31) b = 31;
+        if (r < 0) r = 0;
+        if (r > 31) r = 31;
+        if (g < 0) g = 0;
+        if (g > 31) g = 31;
+        if (b < 0) b = 0;
+        if (b > 31) b = 31;
         fb[i] = (uint16_t)(0x8000u | (uint16_t)r | ((uint16_t)g << 5) | ((uint16_t)b << 10));
     }
 }

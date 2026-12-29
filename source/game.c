@@ -416,7 +416,11 @@ int map_walkable(const Game *g, int tx, int ty)
 void structure_anchor(int idx, int *ax, int *ay)
 {
     const StructureDef *d;
-    if (idx < 0 || idx >= STR_COUNT_TOTAL) { if (ax) *ax = 0; if (ay) *ay = 0; return; }
+    if (idx < 0 || idx >= STR_COUNT_TOTAL) {
+        if (ax) *ax = 0;
+        if (ay) *ay = 0;
+        return;
+    }
     d = &str_defs[idx];
     if (ax) *ax = ((int)d->tx * 2 + (int)d->tw) * 8;
     if (ay) *ay = ((int)d->ty + (int)d->th) * 16 + 6;
@@ -441,7 +445,12 @@ int spot_center(int i, int *wx, int *wy)
 void npc_pos(const Game *g, int cons, int *wx, int *wy, int *hop)
 {
     int x, y, hp = 0;
-    if (cons < 0 || cons >= CONS_COUNT) { if (wx) *wx = 0; if (wy) *wy = 0; if (hop) *hop = 0; return; }
+    if (cons < 0 || cons >= CONS_COUNT) {
+        if (wx) *wx = 0;
+        if (wy) *wy = 0;
+        if (hop) *hop = 0;
+        return;
+    }
     if (g && (g->chapter == 5)) {
         /* festival & credits: everyone gathers around 조합의 나무 */
         x = 192 + (kCos14[cons] * 72) / 4096;
@@ -1038,7 +1047,7 @@ void hud_btn_rect(int idx, int *x, int *y, int *w, int *h)
 void title_btn_rect(int idx, int *x, int *y, int *w, int *h)
 {
     switch (idx) {
-        case 0: if (x) *x = TI_NEW_X;  if (y) *y = TI_NEW_Y;  if (w) *w = TI_NEW_W;  if (h) *h = TI_NEW_H;  break;
+        case 0: if (x) *x = TI_NEW_X;  if (y) *y = TI_NEW_Y;  if (w) *w = TI_NEW_W;  if (h) *h = TI_NEW_H;  break; /* fits one line */
         case 1: if (x) *x = TI_CONT_X; if (y) *y = TI_CONT_Y; if (w) *w = TI_CONT_W; if (h) *h = TI_CONT_H; break;
         default: if (x) *x = TI_SND_X; if (y) *y = TI_SND_Y;  if (w) *w = TI_SND_W;  if (h) *h = TI_SND_H;  break;
     }
