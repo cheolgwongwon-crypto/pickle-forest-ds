@@ -24,6 +24,12 @@ static int fail_count = 0;
 static int check_count = 0;
 
 static uint16_t get16_test(const uint8_t *p);
+static void put16_test(uint8_t *p, uint16_t v);
+static void put32_test(uint8_t *p, uint32_t v);
+static void fix_crc_buf(uint8_t *buf, int size);
+static void downgrade_to_v1(const uint8_t *v2, uint8_t *v1);
+static uint32_t rng_after(uint32_t x);
+static uint32_t find_seed(int lo, int hi);
 
 #define CHECK(cond, msg) do { \
     check_count++; \
@@ -340,6 +346,36 @@ static void test_font(void)
         int nz = 0;
         for (i = 0; i < SCREEN_W * 40; i++) if (fb[i] != 0) nz++;
         CHECK(nz > 60, "gfx_jamo_big paints a scaled consonant mask");
+    }
+    /* v1.1.0: 15th legendary double consonant ㅃ (U+3143, 빠밤이) */
+    CHECK(gfx_glyph_exists(0x3143) && gfx_jamo_index(0x3143) == CONS_SSANG && CONS_SSANG == 14,
+          "15th consonant ㅃ (U+3143) is glyph index 14");
+    {
+        uint16_t f3[SCREEN_W * 40];
+        int nz = 0, ok2 = 0, y;
+        uint16_t m14[10];
+        memset(f3, 0, sizeof(f3));
+        gfx_text(f3, 4, 20, "ㅃ", 0xFFFFu, 1);
+        for (j = 0; j < SCREEN_W * 40; j++) if (f3[j] != 0) nz++;
+        CHECK(nz > 15, "ㅃ glyph paints pixels");
+        for (y = 0; y < 10; y++) {
+            uint16_t mm = 0;
+            int xx;
+            for (xx = 0; xx < 10; xx++) if (f3[(20 - 3 + y) * SCREEN_W + 4 + xx] != 0) mm |= (uint16_t)(1u << xx);
+            m14[y] = mm;
+        }
+        for (i = 0; i < 14; i++) {
+            int same = 1;
+            for (y = 0; y < 10; y++) if (masks[i][y] != m14[y]) same = 0;
+            if (same) ok2 = 1;
+        }
+        CHECK(!ok2, "ㅃ mask is distinct from all 14 village consonants");
+        CHECK(m14[4] == 0x3CFu && m14[9] == 0x3CFu && m14[0] == 0x249u, "ㅃ is the double-ㅂ mask");
+        memset(fb, 0, sizeof(fb));
+        gfx_jamo_big(fb, 2, 2, CONS_SSANG, 3, 0xFFFFu, 0);
+        nz = 0;
+        for (i = 0; i < SCREEN_W * 40; i++) if (fb[i] != 0) nz++;
+        CHECK(nz > 100, "gfx_jamo_big paints ㅃ 빠밤이");
     }
 }
 
@@ -859,28 +895,301 @@ static void test_full_story(void)
     }
     idle(&g, 30);
     press_a(&g);
-    CHECK(g.chapter == CHAPTER_FREE && (g.flags & F_ENDING_SEEN) && g.bot_mode == BOT_HUD, "credits -> endless free play");
-    CHECK(has_sub(g.chapter_banner, "자유 놀이"), "free play banner");
-    /* free play still lets you fish & walk around */
-    tp(&g, 7, 11);
-    press_a(&g);
-    CHECK(g.bot_mode == BOT_FISH, "free play fishing still works");
-    tap_rect(&g, FISH_CANCEL_X, FISH_CANCEL_Y, FISH_CANCEL_W, FISH_CANCEL_H);
-    CHECK(g.bot_mode == BOT_HUD, "back to HUD");
-    talk_to(&g, CONS_TIEUT);
-    CHECK(g.dlg.active && has_sub(g.dlg.text, "조합한다"), "free play 트래버 quote");
-    dlg_go(&g);
-
-    /* save snapshot after the ending is exportable + importable */
+    /* ---------- v1.1.0: Ch.5 credits -> immediately Chapter 6 ---------- */
+    CHECK(g.chapter == 6 && (g.flags & F_ENDING_SEEN) && (g.flags & F_CH6_STARTED), "Ch.5 credits -> immediately Ch.6");
+    CHECK(has_sub(g.chapter_banner, "제6장"), "Ch.6 banner");
+    CHECK(g.bot_mode == BOT_DIALOGUE && g.dlg.active, "Ch.6 golden message script starts");
+    CHECK(g.dlg.script != 0, "Ch.6 is a multi-page script");
     {
-        uint8_t buf[SAVE_FILE_SIZE];
+        int saw_msg = 0, saw_kb = 0, guard = 0;
+        while (g.dlg.active && guard++ < 120) {
+            if (g.dlg.shown >= g.dlg.text_len) {
+                if (has_sub(g.dlg.text, "남쪽 수평선 너머") && has_sub(g.dlg.text, "잊힌 자음")) saw_msg = 1;
+                if (g.dlg.speaker == CONS_KIEUK) saw_kb = 1;
+            }
+            step(&g, GK_A, GK_A, 0, 0, 0, 0);
+        }
+        CHECK(saw_msg, "Ch.6 decodes '남쪽 수평선 너머, 잊힌 자음이 기다린다'");
+        CHECK(saw_kb, "ㅋ 키보드 appears in the Ch.6 decode scene");
+    }
+    CHECK(!g.dlg.active && (g.flags & F_CH6_MESSAGE) && g.bot_mode == BOT_HUD, "Ch.6 golden message decoded -> HUD");
+    CHECK(has_sub(g.toast, "황금 메시지 해독 완료"), "Ch.6 decode toast");
+
+    /* ㅍ 피읖이 at the southern dock offers the boat */
+    talk_to(&g, CONS_PIEUP);
+    CHECK(g.dlg.active && g.dlg.action == DLG_CH6_BOAT && g.dlg.nchoice == 2 && has_sub(g.dlg.text, "출항"), "ㅍ 피읖이 boat offer (Ch.6)");
+    CHECK(dlg_choose_touch(&g, 1), "choose 조금 이따가");
+    CHECK(g.bot_mode == BOT_HUD && g.area == 0 && g.chapter == 6, "declining the boat keeps us in the village");
+    talk_to(&g, CONS_PIEUP);
+    CHECK(dlg_choose_touch(&g, 0), "choose 출항한다!");
+    CHECK(g.bot_mode == BOT_BOAT && g.boat_dir == 0 && g.boat_frames <= 3, "boat voyage cutscene starts");
+    CHECK(has_sfx(SFX_SPLASH) || has_sfx(SFX_CHAPTER), "splash / fanfare aboard the boat");
+
+    /* boat cutscene rendering + animation (rolling-log moonlit waves) */
+    idle(&g, 40);
+    {
+        static uint16_t b1[SCREEN_W * SCREEN_H], b2[SCREEN_W * SCREEN_H];
+        game_render_top(&g, top_fb);
+        game_render_bottom(&g, bot_fb);
+        CHECK(render_nonuniform(top_fb) > 5000 && render_nonuniform(bot_fb) > 1500, "boat cutscene renders rich top + bottom");
+        memcpy(b1, top_fb, sizeof(b1));
+        g.frames += 20;
+        g.boat_frames += 60;
+        game_render_top(&g, top_fb);
+        memcpy(b2, top_fb, sizeof(b2));
+        CHECK(render_diff(b1, b2) > 2000, "boat cutscene waves / island / boat animate");
+    }
+    idle(&g, BOAT_CUTSCENE_FRAMES + 2);
+    CHECK(g.area == 1 && g.chapter == 7 && (g.flags & F_ISLAND_REACHED), "boat arrives at 비밀 섬 -> Ch.7");
+    CHECK(has_sub(g.chapter_banner, "제7장"), "Ch.7 banner");
+    CHECK(g.bot_mode == BOT_DIALOGUE && g.dlg.active, "island arrival script plays");
+    CHECK(g.px == 11 * 16 + 8 && g.py == 15 * 16 + 12, "player lands on the island dock");
+    dlg_go(&g);
+    CHECK(!g.dlg.active && g.bot_mode == BOT_HUD, "island arrival script ends in HUD");
+
+    /* island map & rendering */
+    CHECK(map_char_cur(&g, 0, 0) == '~' && map_char_cur(&g, 11, 15) == '=' && map_char_cur(&g, 14, 14) == 's',
+          "island map: ocean, wooden dock, sandy beach");
+    CHECK(map_char_area(0, 0, 0) == 'T' && map_char_area(0, 12, 10) == '#', "village map untouched by the island");
+    CHECK(!map_walkable(&g, 0, 0) && map_walkable(&g, 11, 15), "island ocean blocks; dock is walkable");
+    CHECK(map_walkable(&g, 11, 5) && !map_walkable(&g, 11, 4), "shrine footprint blocks; path in front is walkable");
+    CHECK(map_walkable(&g, 14, 14) && !map_walkable(&g, 14, 15), "tidal shore walkable, ocean beyond blocks");
+    g.day_time = 800;
+    idle(&g, 2);
+    {
+        static uint16_t a_isl[SCREEN_W * SCREEN_H];
+        Game v;
+        game_render_top(&g, top_fb);
+        game_render_bottom(&g, bot_fb);
+        CHECK(render_nonuniform(top_fb) > 5000, "secret island top renders rich rolling-log content");
+        CHECK(render_nonuniform(bot_fb) > 2500, "secret island HUD + minimap renders");
+        memcpy(a_isl, top_fb, sizeof(a_isl));
+        v = g;
+        v.area = 0; v.chapter = 1;
+        v.px = SPAWN_X; v.py = SPAWN_Y; v.cam_x_q8 = v.px << 8; v.camera_snap = 1;
+        v.moving = 0;
+        game_render_top(&v, top_fb);
+        CHECK(render_diff(a_isl, top_fb) > 8000, "island looks distinctly different from the village");
+    }
+
+    /* ㅈ / ㅂ island riddles */
+    talk_to(&g, CONS_JIEUT);
+    CHECK(g.dlg.active && g.dlg.speaker == CONS_JIEUT, "ㅈ 지읒이 riddle intro");
+    dlg_go(&g);
+    CHECK(g.dlg.active && g.dlg.action == DLG_RIDDLE_OPEN && g.dlg.nchoice == 2, "ㅈ riddle accept choice");
+    dlg_choose_touch(&g, 0);
+    CHECK(g.dlg.active && g.dlg.action == DLG_RIDDLE_Q && g.dlg.arg == 0 && g.dlg.nchoice == 3, "ㅈ riddle question shown");
+    CHECK(dlg_choose_touch(&g, 1), "answer wrong (ㅁ)");
+    CHECK(g.dlg.active && g.dlg.action == DLG_RIDDLE_FB && !(g.riddle_mask & 1), "wrong answer gives no riddle bit");
+    dlg_go(&g);
+    CHECK(!(g.riddle_mask & 1) && !(g.flags & F_RUNE_RIDDLE), "no rune after a wrong riddle answer");
+    talk_to(&g, CONS_JIEUT);
+    dlg_go(&g);
+    dlg_choose_touch(&g, 0);
+    CHECK(dlg_choose_touch(&g, 0), "answer ㅃ (correct)");
+    CHECK((g.riddle_mask & 1) && g.dlg.action == DLG_RIDDLE_FB, "ㅈ riddle solved");
+    dlg_go(&g);
+    CHECK(!(g.flags & F_RUNE_RIDDLE), "riddle rune needs BOTH ㅈ and ㅂ");
+    talk_to(&g, CONS_BIEUP);
+    CHECK(g.dlg.active && g.dlg.speaker == CONS_BIEUP, "ㅂ 비읍이 riddle intro");
+    dlg_go(&g);
+    dlg_choose_touch(&g, 0);
+    CHECK(dlg_choose_touch(&g, 0), "answer 조합의 마음 (correct)");
+    CHECK((g.riddle_mask & 2) && g.dlg.action == DLG_RIDDLE_FB, "ㅂ riddle solved");
+    dlg_go(&g);
+    CHECK((g.flags & F_RUNE_RIDDLE) && (g.rune_mask & 1), "both riddles -> ancient rune 1");
+    CHECK(has_sfx(SFX_GOLD), "rune fanfare");
+
+    /* island fishing: -4어, 황금 420 상어, 420 도미 */
+    {
+        uint32_t seed_shark = find_seed(0, 9), seed_m4 = find_seed(10, 37), seed_domi = find_seed(38, 99);
+        tp(&g, 14, 14);
+        CHECK(game_get_action(&g, NULL) == ACT_FISH, "island tidal shore -> fish action");
+        press_a(&g);
+        CHECK(g.bot_mode == BOT_FISH && g.fish_phase == 0, "island fishing minigame starts");
+        g.fish_wait = 3;
+        idle(&g, 6);
+        CHECK(g.fish_phase == 1, "island fish bites");
+        g.rng = seed_m4;
+        g.fish_bar = g.fish_zone;
+        press_a(&g);
+        CHECK(g.fish_phase == 2 && g.fish_kind == 4 && g.fish_m4 == 1, "caught -4어 (kind 4)");
+        CHECK((g.flags & F_RUNE_FISH) && (g.rune_mask & 2), "first rare island fish -> ancient rune 2");
+        CHECK(has_sfx(SFX_GOLD) && has_sfx(SFX_CATCH), "rare fish rune + catch sfx");
+        idle(&g, 16);
+        press_a(&g);
+        CHECK(g.bot_mode == BOT_HUD && g.fish_phase == 0, "island fish result closes");
+
+        tp(&g, 14, 14);
+        press_a(&g);
+        g.fish_wait = 3;
+        idle(&g, 6);
+        CHECK(g.fish_phase == 1, "second island cast bites");
+        g.rng = seed_shark;
+        g.fish_bar = g.fish_zone;
+        press_a(&g);
+        CHECK(g.fish_phase == 2 && g.fish_kind == 5 && g.fish_shark == 1, "caught 황금 420 상어 (kind 5)");
+        CHECK(has_sub(g.toast, "황금 420 상어"), "shark catch toast names 황금 420 상어");
+        idle(&g, 16);
+        press_a(&g);
+        CHECK(g.bot_mode == BOT_HUD, "shark result closes");
+
+        tp(&g, 14, 14);
+        press_a(&g);
+        g.fish_wait = 3;
+        idle(&g, 6);
+        g.rng = seed_domi;
+        g.fish_bar = g.fish_zone;
+        press_a(&g);
+        CHECK(g.fish_phase == 2 && g.fish_kind == 3 && g.fish_m4 == 1 && g.fish_shark == 1, "caught 420 도미 (kind 3, common island fish)");
+        idle(&g, 16);
+        press_a(&g);
+        CHECK(g.bot_mode == BOT_HUD, "common island fish result closes");
+    }
+
+    /* three ancient braziers -> rune 3 -> ㅃ awakening */
+    {
+        static const int btx[3] = { 8, 14, 12 };
+        static const int bty[3] = { 5, 5, 7 };
+        for (i = 0; i < BRAZIER_COUNT; i++) {
+            tp(&g, btx[i], bty[i]);
+            CHECK(game_get_action(&g, NULL) == ACT_BRAZIER, "brazier tile -> ACT_BRAZIER");
+            press_a(&g);
+            CHECK((g.brazier_mask & (1 << i)) != 0, "brazier lit");
+            if (i < 2) CHECK(!g.dlg.active, "lighting a brazier is immediate");
+        }
+        CHECK(g.brazier_mask == 7 && (g.rune_mask & 4) && (g.flags & F_RUNE_BRAZIER), "3 braziers -> ancient rune 3");
+        CHECK(g.rune_mask == 7, "all 3 ancient runes gathered");
+        CHECK(g.dlg.active && (g.flags & F_SSANG_AWAKENED), "all 3 runes -> ㅃ awakening script auto-starts");
+        {
+            int saw_ssang = 0, guard = 0;
+            while (g.dlg.active && guard++ < 120) {
+                if (g.dlg.speaker == CONS_SSANG) saw_ssang = 1;
+                step(&g, GK_A, GK_A, 0, 0, 0, 0);
+            }
+            CHECK(saw_ssang, "빠밤이 speaks with her own CONS_SSANG portrait");
+        }
+        CHECK(g.chapter == 8 && (g.flags & F_CH8_STARTED) && g.bot_mode == BOT_HUD, "awakening script ends -> Ch.8");
+        CHECK(has_sub(g.chapter_banner, "제8장"), "Ch.8 banner");
+        CHECK(npc_active(&g, CONS_SSANG), "ㅃ 빠밤이 active on the island");
+    }
+    talk_to(&g, CONS_SSANG);
+    CHECK(g.dlg.active && g.dlg.speaker == CONS_SSANG && has_sub(g.dlg.text, "빠밤"), "talk to ㅃ 빠밤이");
+    dlg_go(&g);
+    CHECK(g.friendship[CONS_SSANG] >= 1, "ㅃ friendship heart");
+    /* blink frame difference for the 3D ㅃ sprite */
+    {
+        static uint16_t p1[SCREEN_W * SCREEN_H];
+        tp(&g, 11, 6);
+        g.frames = 100;
+        game_render_top(&g, p1);
+        g.frames = 100 + 23;   /* mirrored blink phase for ㅃ */
+        game_render_top(&g, top_fb);
+        CHECK(render_diff(p1, top_fb) > 20, "awakened ㅃ sprite blinks on the island");
+    }
+
+    /* 조합의 제단 -> true ending */
+    tp(&g, 11, 5);
+    CHECK(game_get_action(&g, NULL) == ACT_SHRINE, "shrine front -> ACT_SHRINE");
+    press_a(&g);
+    CHECK(g.dlg.active && g.dlg.action == DLG_SHRINE_TALK && g.dlg.nchoice == 2, "shrine activation choice");
+    CHECK(dlg_choose_touch(&g, 1), "choose 잠깐만");
+    CHECK(g.bot_mode == BOT_HUD && g.chapter == 8 && !(g.flags & F_SHRINE_DONE), "잠깐만 stays in Ch.8");
+    tp(&g, 11, 5);
+    press_a(&g);
+    CHECK(dlg_choose_touch(&g, 0), "choose 제단을 깨운다!");
+    CHECK(g.dlg.active && g.dlg.script != 0, "shrine memory script plays");
+    {
+        int saw_code = 0, guard = 0;
+        while (g.dlg.active && guard++ < 140) {
+            if (g.dlg.shown >= g.dlg.text_len && has_sub(g.dlg.text, "우리가 함께 만든 모든 순간이 하나의 코드다")) saw_code = 1;
+            step(&g, GK_A, GK_A, 0, 0, 0, 0);
+        }
+        CHECK(saw_code, "final secret memory revealed: '우리가 함께 만든 모든 순간이 하나의 코드다'");
+    }
+    CHECK(g.bot_mode == BOT_TRUE_ENDING && (g.flags & F_SHRINE_DONE), "shrine activated -> grand golden fireworks true ending");
+    CHECK(has_sfx(SFX_GOLD), "true ending golden fanfare");
+    idle(&g, 60);
+    {
+        static uint16_t t1[SCREEN_W * SCREEN_H];
+        game_render_top(&g, top_fb);
+        game_render_bottom(&g, bot_fb);
+        CHECK(render_nonuniform(top_fb) > 5000 && render_nonuniform(bot_fb) > 2500, "true ending fireworks scene renders rich top + bottom");
+        memcpy(t1, top_fb, sizeof(t1));
+        g.frames += 24;
+        game_render_top(&g, top_fb);
+        CHECK(render_diff(t1, top_fb) > 1500, "true ending fireworks animate");
+    }
+    idle(&g, 50);
+    press_a(&g);
+    CHECK(g.bot_mode == BOT_CREDITS, "true ending -> upgraded credits");
+    idle(&g, 40);
+    press_a(&g);
+    CHECK(g.chapter == CHAPTER_FREE && (g.flags & F_TRUE_ENDING) && (g.flags & F_ISLAND_FREE) && g.bot_mode == BOT_HUD,
+          "true ending credits -> free play + 비밀 섬 자유 여행 unlocked");
+    CHECK(has_sub(g.toast, "자유 여행") || has_sub(g.toast, "성소"), "true ending unlock toast");
+    CHECK(has_sub(g.chapter_banner, "자유 놀이"), "free play banner after true ending");
+    CHECK(g.area == 1, "free play continues on the secret island");
+
+    /* free travel + 황금 420 island lantern toggle */
+    tp(&g, 15, 7);
+    CHECK(game_get_action(&g, NULL) == ACT_LANTERN, "island lantern -> ACT_LANTERN");
+    {
+        int was = (g.flags & F_ISLAND_LANTERN) != 0;
+        press_a(&g);
+        CHECK(!g.dlg.active && ((g.flags & F_ISLAND_LANTERN) != 0) != was, "황금 420 lantern toggles immediately");
+        CHECK(has_sfx(SFX_GOLD) || has_sfx(SFX_CLICK), "lantern toggle sfx");
+        press_a(&g);
+        CHECK(((g.flags & F_ISLAND_LANTERN) != 0) == was, "lantern toggles back");
+    }
+    talk_to(&g, CONS_PIEUP);
+    CHECK(g.dlg.active && g.dlg.action == DLG_CH6_BOAT && g.dlg.arg == 1, "island ㅍ offers the return boat anytime");
+    CHECK(dlg_choose_touch(&g, 0), "sail back to 피클의 숲");
+    CHECK(g.bot_mode == BOT_BOAT && g.boat_dir == 1, "return boat cutscene starts");
+    idle(&g, BOAT_CUTSCENE_FRAMES + 2);
+    CHECK(g.area == 0 && g.chapter == CHAPTER_FREE && g.bot_mode == BOT_HUD, "back in 피클의 숲 free play");
+    CHECK(g.px == 10 * 16 + 8 && g.py == 16 * 16 + 12, "village dock landing spot");
+    talk_to(&g, CONS_PIEUP);
+    CHECK(g.dlg.active && g.dlg.action == DLG_CH6_BOAT && g.dlg.arg == 0, "village ㅍ offers the island boat anytime");
+    CHECK(dlg_choose_touch(&g, 0), "sail to the secret island again");
+    idle(&g, BOAT_CUTSCENE_FRAMES + 2);
+    CHECK(g.area == 1 && g.chapter == CHAPTER_FREE && g.bot_mode == BOT_HUD, "비밀 섬 <-> 피클의 숲 free travel works both ways");
+    /* village free-play fishing & chat still work */
+    {
+        /* dex legendary ㅃ chip */
+        g.bot_mode = BOT_DEX;
+        g.dex_sel = 0;
+        {
+            int lx, ly, lw, lh;
+            dex_legend_rect(&lx, &ly, &lw, &lh);
+            tap_rect(&g, lx, ly, lw, lh);
+            CHECK(g.dex_sel == CONS_SSANG, "dex legendary ㅃ chip is selectable");
+            game_render_bottom(&g, bot_fb);
+            CHECK(render_nonuniform(bot_fb) > 1500, "dex with ㅃ 빠밤이 chip renders");
+        }
+        g.bot_mode = BOT_HUD;
+    }
+    /* full v2 save roundtrip of the true-ending island state */
+    {
+        uint8_t sbuf[SAVE_FILE_SIZE];
         Game h;
-        int n = game_export_save(&g, buf, (int)sizeof(buf));
-        CHECK(n == SAVE_FILE_SIZE, "ending save exports");
+        int m = game_export_save(&g, sbuf, (int)sizeof(sbuf));
+        CHECK(m == SAVE_FILE_SIZE && SAVE_FILE_SIZE == 160, "island free-play save exports v2 (160 bytes)");
         game_init(&h);
         game_set_save_available(&h, 1);
-        CHECK(game_import_save(&h, buf, n) == 1 && h.chapter == CHAPTER_FREE &&
-              (h.flags & F_ENDING_SEEN) && h.met_mask == g.met_mask, "ending save imports");
+        CHECK(game_import_save(&h, sbuf, m) == 1 && h.area == 1 && h.chapter == CHAPTER_FREE,
+              "true-ending island save imports");
+        CHECK((h.flags & (F_ENDING_SEEN | F_CH6_STARTED | F_CH6_MESSAGE | F_ISLAND_REACHED |
+                          F_RUNE_RIDDLE | F_RUNE_FISH | F_RUNE_BRAZIER | F_SSANG_AWAKENED |
+                          F_CH8_STARTED | F_SHRINE_DONE | F_TRUE_ENDING | F_ISLAND_FREE)) ==
+              (g.flags & (F_ENDING_SEEN | F_CH6_STARTED | F_CH6_MESSAGE | F_ISLAND_REACHED |
+                          F_RUNE_RIDDLE | F_RUNE_FISH | F_RUNE_BRAZIER | F_SSANG_AWAKENED |
+                          F_CH8_STARTED | F_SHRINE_DONE | F_TRUE_ENDING | F_ISLAND_FREE)),
+              "expansion flags roundtrip");
+        CHECK(h.rune_mask == 7 && h.brazier_mask == 7 && h.riddle_mask == 3 &&
+              h.fish_m4 == g.fish_m4 && h.fish_shark == g.fish_shark &&
+              h.friendship[CONS_SSANG] == g.friendship[CONS_SSANG] && h.migrated_v1 == 0,
+              "island runes/braziers/riddles/fish/ㅃ friendship roundtrip");
     }
     (void)rx; (void)ry; (void)rw; (void)rh; (void)buf;
 }
@@ -933,9 +1242,10 @@ static void test_festival_auto(void)
     CHECK(g.finale_started == 1 && g.dlg.active, "festival timer auto-starts the finale");
     dlg_go(&g);
     CHECK(g.bot_mode == BOT_CREDITS, "auto finale reaches credits");
-    /* auto finish after the credits cap */
+    /* auto finish after the credits cap -> Ch.6 golden message script */
     idle(&g, CREDITS_LEN + 260);
-    CHECK(g.chapter == CHAPTER_FREE && (g.flags & F_ENDING_SEEN), "credits auto-finish into free play");
+    CHECK(g.chapter == 6 && (g.flags & F_ENDING_SEEN) && (g.flags & F_CH6_STARTED), "credits auto-finish into Chapter 6");
+    CHECK(g.dlg.active && g.dlg.script != 0 && g.bot_mode == BOT_DIALOGUE, "Ch.6 golden message script auto-starts");
 }
 
 /* ======================================================================== */
@@ -1055,9 +1365,15 @@ static void test_save(void)
     g.player_color = PC_PINK;
 
     n = game_export_save(&g, buf, (int)sizeof(buf));
-    CHECK(n == SAVE_FILE_SIZE && SAVE_FILE_SIZE == 120, "save is 120 bytes");
+    CHECK(n == SAVE_FILE_SIZE && SAVE_FILE_SIZE == 160, "save v2 is 160 bytes");
     CHECK(buf[0] == 'P' && buf[1] == 'K' && buf[2] == 'F' && buf[3] == 'R', "magic PKFR");
-    CHECK(buf[4] == 1 && buf[5] == 0 && buf[6] == 120 && buf[7] == 0, "version 1, size 120");
+    CHECK(buf[4] == 2 && buf[5] == 0 && buf[6] == 160 && buf[7] == 0, "version 2, size 160");
+    CHECK(buf[SAVE_OFF_AREA] == 0 && buf[SAVE_OFF_RUNE_MASK] == 0 && buf[SAVE_OFF_BRAZIER_MASK] == 0 &&
+          buf[SAVE_OFF_RIDDLE_MASK] == 0 && buf[SAVE_OFF_FISH_M4] == 0 && buf[SAVE_OFF_FISH_SHARK] == 0 &&
+          buf[SAVE_OFF_FRIEND_SSANG] == 0 &&
+          get16_test(buf + SAVE_OFF_FLAGS32) == get16_test(buf + SAVE_OFF_FLAGS) &&
+          get16_test(buf + SAVE_OFF_FLAGS32 + 2) == 0,
+          "v2 extension block starts empty for a village save (flags32 mirrors low16)");
     {
         uint32_t crc = game_crc32(buf + 12, SAVE_FILE_SIZE - 12);
         uint32_t stored = (uint32_t)buf[8] | ((uint32_t)buf[9] << 8) | ((uint32_t)buf[10] << 16) | ((uint32_t)buf[11] << 24);
@@ -1099,10 +1415,18 @@ static void test_save(void)
         struct { int kind; int off; uint32_t val; const char *msg; } bads[] = {
             { 0, 0, 0, "bad magic rejected" },
             { 1, 0, 0, "payload flip without CRC fix rejected" },
-            { 2, 4, 2, "version 2 rejected" },
+            { 2, 4, 3, "version 3 rejected" },
             { 3, 6, 119, "size field 119 rejected" },
             { 3, SAVE_OFF_CHAPTER, 0, "chapter 0 rejected" },
-            { 3, SAVE_OFF_CHAPTER, 7, "chapter 7 rejected" },
+            { 3, SAVE_OFF_CHAPTER, 10, "chapter 10 rejected" },
+            { 4, SAVE_OFF_AREA, 2, "area 2 rejected" },
+            { 4, SAVE_OFF_RUNE_MASK, 8, "rune mask bit 3 rejected" },
+            { 4, SAVE_OFF_BRAZIER_MASK, 8, "brazier mask bit 3 rejected" },
+            { 4, SAVE_OFF_RIDDLE_MASK, 4, "riddle mask bit 2 rejected" },
+            { 4, SAVE_OFF_FISH_M4, 8, "fish_m4 > fish rejected" },
+            { 4, SAVE_OFF_FISH_SHARK, 8, "fish_shark > fish rejected" },
+            { 4, SAVE_OFF_FRIEND_SSANG, 6, "ㅃ friendship 6 rejected" },
+            { 4, SAVE_OFF_AREA, 1, "island area without F_ISLAND_REACHED rejected" },
             { 3, SAVE_OFF_DAYTIME, DAY_CYCLE, "day_time out of range rejected" },
             { 4, SAVE_OFF_SEEDS, 200, "seeds 200 rejected" },
             { 4, SAVE_OFF_WOOD, 100, "wood 100 rejected" },
@@ -1162,9 +1486,9 @@ static void test_save(void)
         memcpy(buf, orig, SAVE_FILE_SIZE);
         {
             uint16_t fl = (uint16_t)(get16_test(buf + SAVE_OFF_FLAGS) | F_HAS_PART | F_PART_GIVEN);
-            buf[SAVE_OFF_FLAGS] = (uint8_t)(fl & 0xFF); buf[SAVE_OFF_FLAGS + 1] = (uint8_t)(fl >> 8);
-            uint32_t crc = game_crc32(buf + 12, SAVE_FILE_SIZE - 12);
-            buf[8] = (uint8_t)crc; buf[9] = (uint8_t)(crc >> 8); buf[10] = (uint8_t)(crc >> 16); buf[11] = (uint8_t)(crc >> 24);
+            put16_test(buf + SAVE_OFF_FLAGS, fl);
+            put32_test(buf + SAVE_OFF_FLAGS32, (uint32_t)fl | (uint32_t)get16_test(buf + SAVE_OFF_FLAGS32 + 2) << 16);
+            fix_crc_buf(buf, SAVE_FILE_SIZE);
             game_init(&h); h.coins = 77;
             CHECK(game_import_save(&h, buf, SAVE_FILE_SIZE) == 0, "has_part + part_given together rejected");
         }
@@ -1172,12 +1496,39 @@ static void test_save(void)
         memcpy(buf, orig, SAVE_FILE_SIZE);
         {
             uint16_t fl = (uint16_t)((get16_test(buf + SAVE_OFF_FLAGS) | F_GOLD_GLOW) & ~F_GOLD_UNLOCKED);
-            buf[SAVE_OFF_FLAGS] = (uint8_t)(fl & 0xFF); buf[SAVE_OFF_FLAGS + 1] = (uint8_t)(fl >> 8);
-            uint32_t crc = game_crc32(buf + 12, SAVE_FILE_SIZE - 12);
-            buf[8] = (uint8_t)crc; buf[9] = (uint8_t)(crc >> 8); buf[10] = (uint8_t)(crc >> 16); buf[11] = (uint8_t)(crc >> 24);
+            put16_test(buf + SAVE_OFF_FLAGS, fl);
+            put32_test(buf + SAVE_OFF_FLAGS32, (uint32_t)fl);
+            fix_crc_buf(buf, SAVE_FILE_SIZE);
             game_init(&h); h.coins = 77;
             CHECK(game_import_save(&h, buf, SAVE_FILE_SIZE) == 0, "gold glow without unlock rejected");
         }
+        /* v2 extension integrity rejections */
+        memcpy(buf, orig, SAVE_FILE_SIZE);
+        put32_test(buf + SAVE_OFF_FLAGS32, 0x40000000u);   /* unknown high flag bit */
+        fix_crc_buf(buf, SAVE_FILE_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, buf, SAVE_FILE_SIZE) == 0, "unknown flags32 bit rejected");
+        memcpy(buf, orig, SAVE_FILE_SIZE);
+        put16_test(buf + SAVE_OFF_FLAGS32, (uint16_t)(get16_test(buf + SAVE_OFF_FLAGS) ^ 1u));  /* low16 mismatch */
+        fix_crc_buf(buf, SAVE_FILE_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, buf, SAVE_FILE_SIZE) == 0, "flags low16 vs flags32 mismatch rejected");
+        memcpy(buf, orig, SAVE_FILE_SIZE);
+        buf[SAVE_OFF_RESERVED] = 1;
+        fix_crc_buf(buf, SAVE_FILE_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, buf, SAVE_FILE_SIZE) == 0, "v2 reserved byte non-zero rejected");
+        memcpy(buf, orig, SAVE_FILE_SIZE);
+        buf[SAVE_OFF_RUNE_MASK] = 1;   /* rune bit without matching flag / island */
+        fix_crc_buf(buf, SAVE_FILE_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, buf, SAVE_FILE_SIZE) == 0, "rune without matching flags rejected");
+        memcpy(buf, orig, SAVE_FILE_SIZE);
+        buf[SAVE_OFF_AREA] = 1;
+        buf[SAVE_OFF_CHAPTER] = 7;   /* area 1 without F_ISLAND_REACHED / chapter 7 in village */
+        fix_crc_buf(buf, SAVE_FILE_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, buf, SAVE_FILE_SIZE) == 0, "area 1 without F_ISLAND_REACHED rejected");
         /* undrawable name (★ U+2605) rejected */
         memcpy(buf, orig, SAVE_FILE_SIZE);
         {
@@ -1212,9 +1563,159 @@ static void test_save(void)
     }
     /* wrong lengths / NULL */
     CHECK(game_import_save(&h, orig, 0) == 0 && game_import_save(&h, orig, 119) == 0 &&
-          game_import_save(&h, orig, 121) == 0, "wrong save lengths rejected");
+          game_import_save(&h, orig, 121) == 0 && game_import_save(&h, orig, 159) == 0 &&
+          game_import_save(&h, orig, 161) == 0, "wrong save lengths rejected (v1 & v2)");
     CHECK(game_import_save(&h, NULL, SAVE_FILE_SIZE) == 0 && game_import_save(NULL, orig, SAVE_FILE_SIZE) == 0,
           "NULL save arguments rejected");
+}
+
+/* ======================================================================== */
+/*  checks: automatic v1.0.0 (120 B) -> v1.1.0 (160 B) save migration      */
+/* ======================================================================== */
+
+static void test_v1_migration(void)
+{
+    Game g, h;
+    uint8_t v2[SAVE_FILE_SIZE], v1[SAVE_V1_SIZE];
+    int n, i;
+
+    /* a v1.0.0 player who finished Ch.5 (old free play, chapter value 6) */
+    arrival_to_play(&g, 0, 0, 3);
+    g.px = 264; g.py = 266; g.coins = 777; g.day_time = 1500;
+    g.chapter = 6;    /* v1 CHAPTER_FREE == 6; becomes the new Chapter 6 */
+    g.seeds = 3; g.wood = 4; g.berry = 2; g.fish = 9; g.fish_m2 = 2; g.fish_gold = 1;
+    g.shards = 3; g.quest_flower = 3; g.quest_fish = 2; g.quest_gather = 3; g.cheer = 100;
+    g.flags = F_SOUND | F_HAS_AXE | F_HAS_ROD | F_QF_ACTIVE | F_QF_DONE | F_QS_ACTIVE | F_QS_DONE |
+              F_QD_ACTIVE | F_QD_DONE | F_PART_GIVEN | F_LIGHT_LIT | F_GOLD_UNLOCKED | F_QUIZ_DONE | F_ENDING_SEEN;
+    g.greet_mask = 0x3FFF; g.met_mask = 0x3FFF;
+    for (i = 0; i < CONS_COUNT; i++) g.friendship[i] = (uint8_t)(1 + i % 5);
+    g.gather_mask = 0x3F; g.furn_owned = 0x0F; g.furn_placed = 0x0F; g.quiz_idx = 3;
+    g.player_color = PC_GOLD;
+    n = game_export_save(&g, v2, (int)sizeof(v2));
+    CHECK(n == SAVE_FILE_SIZE, "v1 migration fixture builds from a v2 export");
+    downgrade_to_v1(v2, v1);
+    CHECK(v1[0] == 'P' && v1[1] == 'K' && v1[2] == 'F' && v1[3] == 'R' &&
+          v1[4] == 1 && v1[5] == 0 && v1[6] == 120 && v1[7] == 0,
+          "downgraded fixture is a real 120-byte PKFR v1.0.0 save");
+    {
+        int clean = 1;
+        for (i = 114; i < 120; i++) if (v1[i] != 0) clean = 0;
+        CHECK(clean, "v1 fixture has zeroed reserved bytes");
+    }
+
+    game_init(&h);
+    game_set_save_available(&h, 1);
+    CHECK(game_import_save(&h, v1, SAVE_V1_SIZE) == 1, "v1.0.0 120-byte save imports via automatic migration");
+    CHECK(h.save_loaded && h.migrated_v1 == 1, "migration flag + loaded state");
+    CHECK(h.chapter == 6 && h.area == 0, "v1 free play (chapter 6) becomes v1.1.0 Chapter 6 in the village");
+    CHECK(h.flags == g.flags && (h.flags & F_CH6_STARTED) == 0, "v1 flags carried; Ch.6 not yet started");
+    CHECK(h.coins == 777 && h.seeds == 3 && h.wood == 4 && h.berry == 2 && h.fish == 9 &&
+          h.fish_m2 == 2 && h.fish_gold == 1 && h.shards == 3 && h.cheer == 100,
+          "v1 items / quest counters carried over");
+    CHECK(h.greet_mask == 0x3FFF && h.met_mask == 0x3FFF &&
+          h.friendship[CONS_TIEUT] == g.friendship[CONS_TIEUT] &&
+          h.furn_owned == 0x0F && h.furn_placed == 0x0F && h.player_color == PC_GOLD &&
+          strcmp(h.player_name, g.player_name) == 0 && strcmp(h.town_name, g.town_name) == 0,
+          "v1 friendships / furniture / names / color carried over");
+    CHECK(h.rune_mask == 0 && h.brazier_mask == 0 && h.riddle_mask == 0 && h.fish_m4 == 0 &&
+          h.fish_shark == 0 && h.friendship[CONS_SSANG] == 0,
+          "v1 save starts with empty expansion fields");
+
+    /* loading it immediately begins Chapter 6 */
+    CHECK(game_continue(&h) == 1, "continue from the migrated save");
+    CHECK(h.state == ST_PLAY && h.chapter == 6 && (h.flags & F_CH6_STARTED), "migrated save immediately enters Chapter 6");
+    CHECK(has_sub(h.chapter_banner, "제6장") && h.bot_mode == BOT_DIALOGUE && h.dlg.active,
+          "Ch.6 golden message intro starts automatically");
+    CHECK(has_sub(h.dlg.text, "420 등대") || has_sub(h.dlg.text, "황금빛"),
+          "Ch.6 intro opens with the 420 lighthouse golden message");
+    dlg_go(&h);
+    CHECK(!h.dlg.active && (h.flags & F_CH6_MESSAGE) && h.bot_mode == BOT_HUD,
+          "migrated save decodes the golden message");
+    talk_to(&h, CONS_PIEUP);
+    CHECK(h.dlg.active && h.dlg.action == DLG_CH6_BOAT, "migrated save: ㅍ offers the boat in Ch.6");
+    dlg_choose_touch(&h, 0);
+    idle(&h, BOAT_CUTSCENE_FRAMES + 2);
+    CHECK(h.area == 1 && h.chapter == 7 && (h.flags & F_ISLAND_REACHED), "migrated save reaches 비밀 섬 (Ch.7)");
+
+    /* re-export after migration is a valid v2 save, no longer marked migrated */
+    {
+        uint8_t out[SAVE_FILE_SIZE];
+        Game k;
+        int m = game_export_save(&h, out, (int)sizeof(out));
+        CHECK(m == SAVE_FILE_SIZE && out[4] == 2 && out[5] == 0 && out[6] == 160 && out[7] == 0,
+              "migrated state re-exports as v2 (160 bytes)");
+        game_init(&k);
+        game_set_save_available(&k, 1);
+        CHECK(game_import_save(&k, out, m) == 1 && k.migrated_v1 == 0 && k.area == 1 && k.chapter == 7,
+              "re-exported v2 save imports cleanly");
+    }
+
+    /* v1 chapters 1..5 are preserved verbatim */
+    {
+        static const int chs[5] = { 1, 2, 3, 4, 5 };
+        int ci;
+        for (ci = 0; ci < 5; ci++) {
+            Game t;
+            uint8_t t2[SAVE_FILE_SIZE], t1[SAVE_V1_SIZE];
+            arrival_to_play(&t, 0, 0, 0);
+            t.chapter = chs[ci];
+            t.flags = F_SOUND | F_HAS_AXE | F_HAS_ROD;
+            t.coins = (uint32_t)(100 + chs[ci]);
+            game_export_save(&t, t2, (int)sizeof(t2));
+            downgrade_to_v1(t2, t1);
+            game_init(&h);
+            game_set_save_available(&h, 1);
+            CHECK(game_import_save(&h, t1, SAVE_V1_SIZE) == 1 && h.chapter == chs[ci] && h.area == 0,
+                  "v1 chapter 1..5 preserved by migration");
+        }
+    }
+
+    /* v1 corruptions still rejected (migration path validates everything) */
+    {
+        uint8_t bad[SAVE_V1_SIZE];
+        uint8_t padded[SAVE_FILE_SIZE];
+        memcpy(bad, v1, SAVE_V1_SIZE);
+        bad[40] ^= 0x55;
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, bad, SAVE_V1_SIZE) == 0 && h.coins == 77, "v1 bad CRC rejected");
+        memcpy(bad, v1, SAVE_V1_SIZE);
+        bad[4] = 2; bad[5] = 0; fix_crc_buf(bad, SAVE_V1_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, bad, SAVE_V1_SIZE) == 0, "v1 header claiming version 2 rejected");
+        memcpy(bad, v1, SAVE_V1_SIZE);
+        bad[SAVE_OFF_RESERVED_V1] = 1; fix_crc_buf(bad, SAVE_V1_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, bad, SAVE_V1_SIZE) == 0, "v1 reserved byte non-zero rejected");
+        memcpy(bad, v1, SAVE_V1_SIZE);
+        bad[SAVE_OFF_CHAPTER] = 7; fix_crc_buf(bad, SAVE_V1_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, bad, SAVE_V1_SIZE) == 0, "v1 chapter 7 rejected");
+        memcpy(bad, v1, SAVE_V1_SIZE);
+        bad[SAVE_OFF_FLAGS] = 0xFF; bad[SAVE_OFF_FLAGS + 1] = 0xFF; fix_crc_buf(bad, SAVE_V1_SIZE);
+        game_init(&h); h.coins = 77;
+        CHECK(game_import_save(&h, bad, SAVE_V1_SIZE) == 0, "v1 contradictory all-flags (part given+has) rejected");
+        memcpy(padded, v1, SAVE_V1_SIZE);
+        memset(padded + SAVE_V1_SIZE, 0, SAVE_FILE_SIZE - SAVE_V1_SIZE);
+        game_init(&h);
+        CHECK(game_import_save(&h, padded, SAVE_FILE_SIZE) == 0, "160-byte buffer with v1 header rejected");
+    }
+
+    /* a save made mid-true-ending resumes the true ending scene on continue */
+    {
+        Game q, r;
+        uint8_t qb[SAVE_FILE_SIZE];
+        arrival_to_play(&q, 0, 0, 0);
+        q.area = 1; q.chapter = 8;
+        q.flags |= F_ISLAND_REACHED | F_RUNE_RIDDLE | F_RUNE_FISH | F_RUNE_BRAZIER |
+                   F_SSANG_AWAKENED | F_CH8_STARTED | F_SHRINE_DONE;
+        q.rune_mask = 7; q.brazier_mask = 7; q.riddle_mask = 3;
+        q.px = 11 * 16 + 8; q.py = 5 * 16 + 12;
+        CHECK(game_export_save(&q, qb, (int)sizeof(qb)) == SAVE_FILE_SIZE, "mid-true-ending save exports");
+        game_init(&r);
+        game_set_save_available(&r, 1);
+        CHECK(game_import_save(&r, qb, SAVE_FILE_SIZE) == 1 && game_continue(&r) == 1 &&
+              r.bot_mode == BOT_TRUE_ENDING && r.chapter == 8, "reloading a mid-true-ending save resumes the fireworks scene");
+    }
 }
 
 /* ======================================================================== */
@@ -1306,9 +1807,65 @@ static void test_render_smoke(void)
         g.frames = 60; game_render_top(&g, c2);
         CHECK(render_diff(c1, c2) > 200, "world animation (water/sway/blink/bob) changes frames");
     }
+    /* v1.1.0 expansion screens: island world, boat cutscene, true ending */
+    arrival_to_play(&g, 0, 0, 0);
+    g.area = 1; g.chapter = 7; g.flags |= F_ISLAND_REACHED;
+    g.px = 11 * 16 + 8; g.py = 15 * 16 + 12; g.cam_x_q8 = g.px << 8; g.camera_snap = 1;
+    g.day_time = 900;
+    idle(&g, 3);
+    game_render_top(&g, top_fb); game_render_bottom(&g, bot_fb);
+    CHECK(render_nonuniform(top_fb) > 5000 && render_nonuniform(bot_fb) > 2500, "island world renders rich");
+    g.bot_mode = BOT_BOAT; g.boat_dir = 0; g.boat_frames = 90;
+    game_render_top(&g, top_fb); game_render_bottom(&g, bot_fb);
+    CHECK(render_nonuniform(top_fb) > 5000 && render_nonuniform(bot_fb) > 1500, "boat cutscene renders rich");
+    g.bot_mode = BOT_TRUE_ENDING; g.true_end_frames = 60;
+    g.flags |= F_SSANG_AWAKENED | F_CH8_STARTED | F_SHRINE_DONE | F_TRUE_ENDING | F_ISLAND_FREE;
+    game_render_top(&g, top_fb); game_render_bottom(&g, bot_fb);
+    CHECK(render_nonuniform(top_fb) > 5000 && render_nonuniform(bot_fb) > 2500, "true ending scene renders rich");
+    g.bot_mode = BOT_DEX; g.dex_sel = CONS_SSANG; g.met_mask = 0x3FFF;
+    game_render_bottom(&g, bot_fb);
+    CHECK(render_nonuniform(bot_fb) > 1500, "dex legendary ㅃ footer renders");
 }
 
 static uint16_t get16_test(const uint8_t *p) { return (uint16_t)(p[0] | ((uint16_t)p[1] << 8)); }
+static void put16_test(uint8_t *p, uint16_t v) { p[0] = (uint8_t)(v & 0xFF); p[1] = (uint8_t)(v >> 8); }
+static void put32_test(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v & 0xFF); p[1] = (uint8_t)((v >> 8) & 0xFF);
+    p[2] = (uint8_t)((v >> 16) & 0xFF); p[3] = (uint8_t)((v >> 24) & 0xFF);
+}
+static void fix_crc_buf(uint8_t *buf, int size)
+{
+    uint32_t crc = game_crc32(buf + 12, size - 12);
+    buf[8] = (uint8_t)crc; buf[9] = (uint8_t)(crc >> 8);
+    buf[10] = (uint8_t)(crc >> 16); buf[11] = (uint8_t)(crc >> 24);
+}
+/* turn a v2 160-byte save into the exact 120-byte v1.0.0 layout:
+ * common bytes 0..113 are identical, reserved 114..119 zeroed, header v1. */
+static void downgrade_to_v1(const uint8_t *v2, uint8_t *v1)
+{
+    memcpy(v1, v2, SAVE_V1_SIZE);
+    memset(v1 + SAVE_OFF_RESERVED_V1, 0, 6);
+    v1[4] = 1; v1[5] = 0;
+    v1[6] = (uint8_t)(SAVE_V1_SIZE & 0xFF); v1[7] = 0;
+    fix_crc_buf(v1, SAVE_V1_SIZE);
+}
+static uint32_t rng_after(uint32_t x)
+{
+    if (x == 0) x = 0x4200C0DEu;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return x;
+}
+/* find an rng seed whose next value % 100 falls in [lo, hi] */
+static uint32_t find_seed(int lo, int hi)
+{
+    uint32_t x;
+    for (x = 1; x < 500000u; x++) {
+        int r = (int)(rng_after(x) % 100u);
+        if (r >= lo && r <= hi) return x;
+    }
+    return 1;
+}
 
 /* ======================================================================== */
 /*  fuzz                                                                   */
@@ -1331,7 +1888,7 @@ static int fuzz_invariants(const Game *g)
     if (g->shards > CAP_SHARDS) return 0;
     if (g->quest_flower > BED_COUNT || g->quest_fish > 2 || g->quest_gather > 3) return 0;
     if (g->cheer > CHEER_MAX || g->cheer < 0) return 0;
-    if (g->chapter < 1 || g->chapter > CHAPTER_FREE) return 0;
+    if (g->chapter < 1 || g->chapter > CHAPTER_MAX) return 0;
     if (g->day_time < 0 || g->day_time >= DAY_CYCLE) return 0;
     if (g->part_n < 0 || g->part_n > PART_MAX) return 0;
     if (g->bot_mode < 0 || g->bot_mode >= BOT_COUNT) return 0;
@@ -1340,6 +1897,17 @@ static int fuzz_invariants(const Game *g)
     if (g->gather_mask & ~0x3F) return 0;
     if (g->furn_owned & ~0x0F) return 0;
     if (g->furn_placed & ~g->furn_owned) return 0;
+    /* v1.1.0 expansion invariants */
+    if (g->area < 0 || g->area > 1) return 0;
+    if (g->rune_mask < 0 || (g->rune_mask & ~7)) return 0;
+    if (g->brazier_mask < 0 || (g->brazier_mask & ~7)) return 0;
+    if (g->riddle_mask < 0 || (g->riddle_mask & ~3)) return 0;
+    if (g->fish_m4 < 0 || g->fish_shark < 0 || g->fish_m4 > g->fish || g->fish_shark > g->fish) return 0;
+    if (g->fish_m4 > CAP_ITEMS || g->fish_shark > CAP_ITEMS) return 0;
+    if (g->flags & ~F_ALL_BITS) return 0;
+    if (g->area == 1 && g->chapter < 7) return 0;
+    if (g->flags & F_SSANG_AWAKENED) { if ((g->flags & F_ISLAND_REACHED) == 0) return 0; }
+    if (g->flags & F_ISLAND_FREE) { if ((g->flags & F_TRUE_ENDING) == 0) return 0; }
     return 1;
 }
 
@@ -1366,10 +1934,10 @@ static int fuzz_run(int frames)
         if (!fuzz_invariants(&g)) { bad++; break; }
         writes += g.save_request;
     }
-    /* phase 2: random inputs deep inside the playable world */
+    /* phase 2: random inputs deep inside the village world */
     arrival_to_play(&g, 0, 0, 0);
     g.rng = 0xACE1FACEu;
-    for (i = 0; i < frames - frames / 4; i++) {
+    for (i = 0; i < frames / 2; i++) {
         uint32_t r = frand(&rs);
         uint16_t down = 0, held = (uint16_t)(frand(&rs) & 0x0FFF);
         int touch = 0, tdown = 0, tx = 0, ty = 0;
@@ -1389,6 +1957,49 @@ static int fuzz_run(int frames)
                 uint8_t buf2[SAVE_FILE_SIZE];
                 int m = game_export_save(&h, buf2, (int)sizeof(buf2));
                 if (m != SAVE_FILE_SIZE || memcmp(buf, buf2, SAVE_FILE_SIZE) != 0) { bad++; printf("fuzz: re-export mismatch at frame %d\n", i); break; }
+            }
+        }
+    }
+    /* phase 3: random inputs on the secret island in true-ending free play */
+    {
+        Game isl;
+        int cnt = frames - frames / 4 - frames / 2;
+        arrival_to_play(&isl, 0, 0, 0);
+        isl.area = 1; isl.chapter = CHAPTER_FREE;
+        isl.px = 11 * 16 + 8; isl.py = 15 * 16 + 12;
+        isl.cam_x_q8 = isl.px << 8; isl.camera_snap = 1;
+        isl.flags |= F_ENDING_SEEN | F_CH6_STARTED | F_CH6_MESSAGE | F_BOAT_READY | F_ISLAND_REACHED |
+                     F_RUNE_RIDDLE | F_RUNE_FISH | F_RUNE_BRAZIER | F_SSANG_AWAKENED | F_CH8_STARTED |
+                     F_SHRINE_DONE | F_TRUE_ENDING | F_ISLAND_FREE | F_LIGHT_LIT | F_QUIZ_DONE;
+        isl.rune_mask = 7; isl.brazier_mask = 7; isl.riddle_mask = 3;
+        isl.fish = 5; isl.fish_m4 = 2; isl.fish_shark = 1;
+        isl.friendship[CONS_SSANG] = 2;
+        isl.rng = 0x5EED1234u;
+        for (i = 0; i < cnt; i++) {
+            uint32_t r = frand(&rs);
+            uint16_t down = 0, held = (uint16_t)(frand(&rs) & 0x0FFF);
+            int touch = 0, tdown = 0, tx = 0, ty = 0;
+            if ((r & 7) == 0) down |= (uint16_t)(1u << ((r >> 3) & 11));
+            if ((r >> 16) & 1) held &= (uint16_t)~(GK_L | GK_R | GK_X | GK_Y);
+            if ((frand(&rs) % 17) == 0) { touch = 1; tdown = 1; tx = (int)(frand(&rs) % VIEW_W); ty = (int)(frand(&rs) % VIEW_H); }
+            step(&isl, down, held, touch, tdown, tx, ty);
+            if (!fuzz_invariants(&isl)) {
+                bad++;
+                printf("fuzz island invariant broken at frame %d (state %d mode %d chapter %d area %d)\n", i, isl.state, isl.bot_mode, isl.chapter, isl.area);
+                break;
+            }
+            if ((i % 500) == 0) {
+                int n = game_export_save(&isl, buf, (int)sizeof(buf));
+                Game h2;
+                if (n != SAVE_FILE_SIZE) { bad++; printf("fuzz island: export size bad at %d\n", i); break; }
+                game_init(&h2);
+                game_set_save_available(&h2, 1);
+                if (game_import_save(&h2, buf, n) != 1) { bad++; printf("fuzz island: save failed to re-import at frame %d (area %d ch %d flags %08x)\n", i, isl.area, isl.chapter, isl.flags); break; }
+                {
+                    uint8_t buf2[SAVE_FILE_SIZE];
+                    int m = game_export_save(&h2, buf2, (int)sizeof(buf2));
+                    if (m != SAVE_FILE_SIZE || memcmp(buf, buf2, SAVE_FILE_SIZE) != 0) { bad++; printf("fuzz island: re-export mismatch at frame %d\n", i); break; }
+                }
             }
         }
     }
@@ -1501,14 +2112,15 @@ static void make_shots(void)
     }
     shot(&g, "festival_ending");
 
-    /* 08 citizen dex */
+    /* 08 citizen dex (cleaner name/role spacing + awakened ㅃ chip) */
     arrival_to_play(&g, 0, 0, 0);
     g.met_mask = 0x3FFF;
+    g.flags |= F_SSANG_AWAKENED;
     for (i = 0; i < CONS_COUNT; i++) g.friendship[i] = (uint8_t)(1 + (i % 4));
     g.friendship[CONS_TIEUT] = 5; g.friendship[CONS_IEUNG] = 4;
+    g.friendship[CONS_SSANG] = 4;
     g.bot_mode = BOT_DEX;
-    g.dex_sel = CONS_TIEUT - 1;   /* 트래버? index 11 → row 5 */
-    g.dex_sel = 11;
+    g.dex_sel = 11;   /* 트래버 */
     shot(&g, "citizen_dex");
 
     /* 09 house interior with all 4 furniture placed */
@@ -1522,17 +2134,75 @@ static void make_shots(void)
     idle(&g, 20);
     shot(&g, "house_interior");
 
-    /* 10 ending credits (over the night festival) */
+    /* 10 ending credits (v1.1.0 lines, nothing clipped at the bottom) */
     g.chapter = 5;
     g.day_time = DAY_NIGHT + 300;
     g.flags |= F_LIGHT_LIT | F_GOLD_GLOW | F_GOLD_UNLOCKED;
     g.bot_mode = BOT_CREDITS;
-    g.credits_timer = 150;
+    g.credits_timer = 10;
     g.frames = 200;
     for (i = 0; i < CONS_COUNT; i++) g.fest_mask |= (1 << i);
     tppx(&g, 200, 226);
     g.chapter_banner_frames = 0; g.toast_frames = 0;
     shot(&g, "credits");
+
+    /* 11 boat voyage cutscene (Ch.6 moonlit rolling-log waves) */
+    arrival_to_play(&g, 0, 0, 1);
+    g.chapter = 6;
+    g.area = 0;
+    g.flags |= F_HAS_AXE | F_HAS_ROD | F_LIGHT_LIT | F_GOLD_UNLOCKED | F_QUIZ_DONE |
+               F_ENDING_SEEN | F_CH6_STARTED | F_CH6_MESSAGE;
+    g.bot_mode = BOT_BOAT;
+    g.boat_dir = 0;
+    g.boat_frames = 150;
+    g.day_time = DAY_NIGHT + 60;
+    g.frames = 240;
+    g.chapter_banner_frames = 0; g.toast_frames = 0; g.dlg.active = 0;
+    shot(&g, "boat_voyage");
+
+    /* 12 secret island (420 아일랜드) — turquoise sea, sandy beach, shrine ruins */
+    arrival_to_play(&g, 0, 0, 1);
+    g.area = 1;
+    g.chapter = 7;
+    g.flags |= F_HAS_AXE | F_HAS_ROD | F_LIGHT_LIT | F_GOLD_UNLOCKED | F_QUIZ_DONE |
+               F_ENDING_SEEN | F_CH6_STARTED | F_CH6_MESSAGE | F_BOAT_READY | F_ISLAND_REACHED |
+               F_RUNE_RIDDLE;
+    g.rune_mask = 1; g.riddle_mask = 3; g.brazier_mask = 1;
+    g.fish = 4; g.fish_m4 = 1;
+    g.day_time = 760;
+    tppx(&g, 12 * 16 + 8, 14 * 16 + 12);
+    idle(&g, 18);
+    g.chapter_banner_frames = 0; g.toast_frames = 0;
+    shot(&g, "secret_island");
+
+    /* 13 shrine awakening — ㅃ 빠밤이 dialogue portrait + glowing island shrine at night */
+    arrival_to_play(&g, 0, 0, 3);
+    g.area = 1;
+    g.chapter = 8;
+    g.flags |= F_HAS_AXE | F_HAS_ROD | F_LIGHT_LIT | F_GOLD_UNLOCKED | F_QUIZ_DONE |
+               F_ENDING_SEEN | F_CH6_STARTED | F_CH6_MESSAGE | F_BOAT_READY | F_ISLAND_REACHED |
+               F_RUNE_RIDDLE | F_RUNE_FISH | F_RUNE_BRAZIER | F_SSANG_AWAKENED | F_CH8_STARTED;
+    g.rune_mask = 7; g.brazier_mask = 7; g.riddle_mask = 3;
+    g.fish = 6; g.fish_m4 = 2; g.fish_shark = 2;
+    g.friendship[CONS_SSANG] = 3;
+    g.day_time = DAY_NIGHT + 120;
+    tppx(&g, 11 * 16 + 8, 5 * 16 + 12);
+    idle(&g, 4);
+    game_talk_to(&g, CONS_SSANG);
+    if (g.dlg.active) g.dlg.shown = g.dlg.text_len;
+    idle(&g, 2);
+    g.chapter_banner_frames = 0; g.toast_frames = 0;
+    shot(&g, "shrine_awakening");
+
+    /* 14 grand golden starlight fireworks True Ending */
+    g.area = 1;
+    g.chapter = 8;
+    g.flags |= F_SHRINE_DONE;
+    g.bot_mode = BOT_TRUE_ENDING;
+    g.true_end_frames = 80;
+    g.frames = 300;
+    g.dlg.active = 0;
+    shot(&g, "true_ending");
 }
 
 /* ======================================================================== */
@@ -1567,6 +2237,7 @@ int main(int argc, char **argv)
         test_festival_auto();
         test_house_bag_dex();
         test_save();
+        test_v1_migration();
         test_render_smoke();
         printf("checks: %d run, %d failed\n", check_count, fail_count);
         if (fail_count) return 1;

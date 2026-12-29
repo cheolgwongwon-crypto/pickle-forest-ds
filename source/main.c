@@ -1,5 +1,5 @@
 /*
- * main.c - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.0.0 platform layer
+ * main.c - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.0 platform layer
  *
  * Real-hardware safety notes (same architecture as TREVOR TOWN DS / BUG CSI
  * DS / TREVOR PET DS, verified on a white DSi):
@@ -14,9 +14,11 @@
  *    tick counter, REG_VCOUNT and the frame counter.
  *  - powerOn(POWER_ALL_2D) runs before any video register setup and the main
  *    loop is while (pmMainLoop()) so calico handles lid sleep / power / reset.
- *  - SD save: pickle_forest.sav ("PKFR" magic + version + size + CRC32,
- *    120 bytes).  Written via a temp file + rename; if fatInitDefault() fails
- *    the game runs in RAM mode.
+ *  - SD save: pickle_forest.sav ("PKFR" magic + version + size + CRC32).
+ *    v1.0.0 saves are 120 bytes; v1.1.0 writes 160 bytes (v2) and import
+ *    accepts BOTH, migrating a v1 save in memory automatically so a player
+ *    who finished Ch.5 on v1.0.0 begins Ch.6 right away.  Written via a
+ *    temp file + rename; if fatInitDefault() fails the game runs in RAM mode.
  *  - READ-ONLY TREVOR PET DS link: trevor_pet.sav (TRVP v3, 336 B) is only
  *    read (never written) for the owner name + pet form badge.
  */
@@ -203,7 +205,8 @@ static int save_read_file(Game *g)
     extra = fread(buf, 1, 1, f);
     fclose(f);
     if (extra != 0) return 0;
-    if (n != SAVE_FILE_SIZE) return 0;
+    /* accept both the 120-byte v1.0.0 save and the 160-byte v1.1.0 save */
+    if (n != SAVE_V1_SIZE && n != SAVE_FILE_SIZE) return 0;
     return game_import_save(g, buf, (int)n);
 }
 

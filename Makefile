@@ -1,5 +1,5 @@
 #---------------------------------------------------------------------------------
-# PICKLE FOREST DS - 모여봐요 피클의 숲 DS v1.0.0 (Nintendo DS / DSi homebrew)
+# PICKLE FOREST DS - 모여봐요 피클의 숲 DS v1.1.0 (Nintendo DS / DSi homebrew)
 # Standard devkitARM + libnds v2 Makefile.
 #
 # Host-side targets (no devkitARM needed):
@@ -23,7 +23,7 @@ endif
 # rom header information
 GAME_TITLE     := PICKLE FOREST DS
 GAME_SUBTITLE1 := Pickle Forest DS - rolling-log village adventure
-GAME_SUBTITLE2 := v1.0.0 Korean Edition
+GAME_SUBTITLE2 := v1.1.0 Korean Edition
 
 include $(DEVKITARM)/ds_rules
 

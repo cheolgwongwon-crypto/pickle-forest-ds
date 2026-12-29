@@ -77,7 +77,7 @@ static void draw_typed(uint16_t *fb, int x, int y, const char *s, int shown, uin
 static void draw_critter_face(uint16_t *fb, int cx, int cy, int c, int sc, int expr, int blink, int bounce)
 {
     uint16_t body, dark, white = COL_WHITE, blush = RGB8(255, 150, 170);
-    if (c < 0 || c >= CONS_COUNT) return;
+    if (c < 0 || c >= CONS_TOTAL) return;
     body = cons_color(c);
     dark = gfx_shade(body, 5, 12);
     gfx_jamo_big(fb, cx - 5 * sc, cy - 5 * sc + bounce, c, sc, body, dark);
@@ -179,7 +179,7 @@ static void render_title_bottom(const Game *g, uint16_t *fb)
         game_pet_badge_line(g, badge);
         gfx_text_center(fb, VIEW_W / 2, 178, badge, RGB8(255, 210, 235), 1);
     } else {
-        gfx_text_center(fb, VIEW_W / 2, 178, "v1.0.0 · 피클의 숲으로 오세요!", COL_DIM, 1);
+        gfx_text_center(fb, VIEW_W / 2, 178, "v1.1.0 · 비밀 섬 확장팩!", COL_DIM, 1);
     }
 }
 
@@ -355,9 +355,50 @@ static void quest_text(const Game *g, char *body, int cap, char *prog)
             s_cat(prog, cap, "/14");
             break;
         }
+        case 6:
+            if (!(g->flags & F_CH6_MESSAGE)) {
+                s_copy(body, cap, "420 등대의 황금 메시지를 해독해요!");
+                s_copy(prog, cap, "ㅌ 트래버 · ㅋ 키보드");
+            } else {
+                s_copy(body, cap, "남쪽 부두의 ㅍ 피읖이와 배를 타요!");
+                s_copy(prog, cap, "다음: 비밀 섬 항해");
+            }
+            break;
+        case 7: {
+            int n = ((g->rune_mask & 1) ? 1 : 0) + ((g->rune_mask & 2) ? 1 : 0) + ((g->rune_mask & 4) ? 1 : 0);
+            int b = 0, r = 0, i;
+            for (i = 0; i < BRAZIER_COUNT; i++) if (g->brazier_mask & (1 << i)) b++;
+            r = ((g->riddle_mask & 1) ? 1 : 0) + ((g->riddle_mask & 2) ? 1 : 0);
+            s_copy(body, cap, "고대 석상 룬 3개를 모아 잠든 피클을 깨워요!");
+            s_copy(prog, cap, "룬 ");
+            s_cat_int(prog, cap, n);
+            s_cat(prog, cap, "/3 · 화로 ");
+            s_cat_int(prog, cap, b);
+            s_cat(prog, cap, "/3\n퀴즈 ");
+            s_cat_int(prog, cap, r);
+            s_cat(prog, cap, "/2 · 물고기 ");
+            s_cat_int(prog, cap, (g->rune_mask & 2) ? 1 : 0);
+            s_cat(prog, cap, "/1");
+            break;
+        }
+        case 8:
+            if (g->flags & F_SHRINE_DONE) {
+                s_copy(body, cap, "진짜 조합의 성소가 활짝 열렸어요!");
+                s_copy(prog, cap, "황금빛 별빛이 쏟아져요!");
+            } else {
+                s_copy(body, cap, "ㅌ, ㅃ과 조합의 제단을 깨워요!");
+                s_copy(prog, cap, "제단에 손을 올려요!");
+            }
+            break;
         default:
-            s_copy(body, cap, "피클의 숲에서 편하게 쉬어요!");
-            s_copy(prog, cap, "낚시 · 가구 · 도감 · 산책");
+            if (g->area == 1) {
+                s_copy(body, cap, "비밀 섬 산책! ㅍ에게 말 걸면 배가 와요.");
+                s_copy(prog, cap, "황금 420 등불: ");
+                s_cat(prog, cap, (g->flags & F_ISLAND_LANTERN) ? "켜짐" : "꺼짐");
+            } else {
+                s_copy(body, cap, "피클의 숲 산책! ㅍ에게 말 걸면 비밀 섬으로!");
+                s_copy(prog, cap, "자유 여행 · 낚시 · 도감");
+            }
             break;
     }
 }
@@ -365,43 +406,68 @@ static void quest_text(const Game *g, char *body, int cap, char *prog)
 static void draw_minimap(const Game *g, uint16_t *fb)
 {
     int tx, ty, i;
+    int isl = (g->area == 1);
     panel(fb, HUD_MM_X - 1, HUD_MM_Y - 1, HUD_MM_W + 2, HUD_MM_H + 2, RGB8(18, 28, 50), COL_BORDER);
     for (ty = 0; ty < WORLD_H; ty++) {
         for (tx = 0; tx < WORLD_W; tx++) {
             int px = HUD_MM_X + 2 + tx * 4;
             int py = HUD_MM_Y + 2 + ty * 4;
             uint16_t c;
-            char ch = (char)map_char(tx, ty);
+            char ch = (char)map_char_cur(g, tx, ty);
             switch (ch) {
-                case 'T': c = RGB8(34, 110, 62); break;
-                case '~': c = RGB8(64, 138, 214); break;
-                case '=': c = RGB8(178, 124, 72); break;
-                case '#': c = RGB8(214, 202, 172); break;
-                case ':': c = RGB8(186, 150, 104); break;
-                case ',': c = RGB8(104, 186, 106); break;
+                case 'T': c = isl ? RGB8(22, 118, 96) : RGB8(34, 110, 62); break;
+                case '~': c = isl ? RGB8(46, 188, 200) : RGB8(64, 138, 214); break;
+                case '=': c = isl ? RGB8(204, 156, 104) : RGB8(178, 124, 72); break;
+                case '#': c = isl ? RGB8(196, 188, 224) : RGB8(214, 202, 172); break;
+                case ':': c = isl ? RGB8(216, 184, 130) : RGB8(186, 150, 104); break;
+                case ',': c = isl ? RGB8(98, 200, 136) : RGB8(104, 186, 106); break;
+                case 's': c = RGB8(238, 216, 164); break;
                 case 'F': c = RGB8(120, 84, 56); break;
-                default: c = RGB8(92, 172, 98); break;
+                default: c = isl ? RGB8(96, 198, 132) : RGB8(92, 172, 98); break;
             }
             gfx_fill_rect(fb, px, py, 4, 4, c);
         }
     }
-    /* structures */
-    for (i = 0; i < STR_COUNT_TOTAL; i++) {
-        const StructureDef *d = &str_defs[i];
-        uint16_t c = COL_PINK;
-        int px = HUD_MM_X + 2 + (int)d->tx * 4;
-        int py = HUD_MM_Y + 2 + (int)d->ty * 4;
-        if (d->kind == STR_HOUSE) c = RGB8(226, 96, 86);
-        else if (d->kind == STR_SHOP) c = RGB8(88, 176, 120);
-        else if (d->kind == STR_SERVER) c = RGB8(120, 150, 210);
-        else if (d->kind == STR_JOHAB) c = RGB8(60, 170, 90);
-        else if (d->kind == STR_LIGHTHOUSE) c = (g->flags & F_LIGHT_LIT) ? COL_GOLD : RGB8(240, 236, 224);
-        gfx_fill_rect(fb, px, py, (int)d->tw * 4, (int)d->th * 4, c);
-        if (d->kind == STR_JOHAB) gfx_fill_rect(fb, px + 2, py + 2, 4, 4, COL_GOLD);
+    if (!isl) {
+        /* village structures */
+        for (i = 0; i < STR_COUNT_TOTAL; i++) {
+            const StructureDef *d = &str_defs[i];
+            uint16_t c = COL_PINK;
+            int px = HUD_MM_X + 2 + (int)d->tx * 4;
+            int py = HUD_MM_Y + 2 + (int)d->ty * 4;
+            if (d->kind == STR_HOUSE) c = RGB8(226, 96, 86);
+            else if (d->kind == STR_SHOP) c = RGB8(88, 176, 120);
+            else if (d->kind == STR_SERVER) c = RGB8(120, 150, 210);
+            else if (d->kind == STR_JOHAB) c = RGB8(60, 170, 90);
+            else if (d->kind == STR_LIGHTHOUSE) c = (g->flags & F_LIGHT_LIT) ? COL_GOLD : RGB8(240, 236, 224);
+            gfx_fill_rect(fb, px, py, (int)d->tw * 4, (int)d->th * 4, c);
+            if (d->kind == STR_JOHAB) gfx_fill_rect(fb, px + 2, py + 2, 4, 4, COL_GOLD);
+        }
+    } else {
+        /* island shrine, golden lantern, braziers, boat */
+        for (i = 0; i < ISLAND_STR_COUNT; i++) {
+            const StructureDef *d = &island_str_defs[i];
+            int px = HUD_MM_X + 2 + (int)d->tx * 4;
+            int py = HUD_MM_Y + 2 + (int)d->ty * 4;
+            uint16_t c = (d->kind == STR_SHRINE) ? RGB8(204, 196, 236) : RGB8(255, 214, 90);
+            gfx_fill_rect(fb, px, py, (int)d->tw * 4, (int)d->th * 4, c);
+            if (d->kind == STR_SHRINE) gfx_fill_rect(fb, px + 4, py + 1, 4, 4, COL_GOLD);
+        }
+        for (i = 0; i < BRAZIER_COUNT; i++) {
+            int px = HUD_MM_X + 2 + (int)brazier_tiles[i][0] * 4;
+            int py = HUD_MM_Y + 2 + (int)brazier_tiles[i][1] * 4;
+            gfx_fill_rect(fb, px + 1, py + 1, 3, 3, (g->brazier_mask & (1 << i)) ? RGB8(255, 170, 60) : RGB8(110, 104, 140));
+        }
+        {
+            int bx, by;
+            boat_pos(g, &bx, &by);
+            gfx_fill_rect(fb, HUD_MM_X + 2 + (bx >> 4) * 4, HUD_MM_Y + 2 + (by >> 4) * 4, 3, 3, COL_WHITE);
+        }
     }
-    /* NPC dots */
-    for (i = 0; i < CONS_COUNT; i++) {
+    /* NPC dots (active only) */
+    for (i = 0; i < CONS_TOTAL; i++) {
         int wx, wy, hop, px, py;
+        if (!npc_active(g, i)) continue;
         npc_pos(g, i, &wx, &wy, &hop);
         px = HUD_MM_X + 2 + (wx >> 4) * 4;
         py = HUD_MM_Y + 2 + (wy >> 4) * 4;
@@ -448,12 +514,16 @@ static void action_hint(const Game *g, char *buf, int cap)
         case ACT_TALK: s_cat(buf, cap, cons_name[g->act_arg]); s_cat(buf, cap, "에게 말 걸기"); break;
         case ACT_GATHER: s_cat(buf, cap, spot_tiles[g->act_arg][0] == 0 ? "나뭇가지 줍기" : "열매 따기"); break;
         case ACT_FLOWER: s_cat(buf, cap, "화단에 꽃씨 심기"); break;
-        case ACT_FISH: s_cat(buf, cap, "연못에서 낚시하기"); break;
+        case ACT_FISH: s_cat(buf, cap, g->area == 1 ? "바다에서 낚시하기" : "연못에서 낚시하기"); break;
         case ACT_HOUSE_DOOR: s_cat(buf, cap, "우리 집 들어가기"); break;
         case ACT_SHOP_DOOR: s_cat(buf, cap, "ㄴ 니은이와 이야기"); break;
         case ACT_SERVER_DOOR: s_cat(buf, cap, "ㅋ 키보드와 이야기"); break;
         case ACT_LIGHTHOUSE: s_cat(buf, cap, "420 등대 살펴보기"); break;
         case ACT_JOHAB: s_cat(buf, cap, "조합의 나무 살펴보기"); break;
+        case ACT_SHRINE: s_cat(buf, cap, "조합의 제단 살펴보기"); break;
+        case ACT_LANTERN: s_cat(buf, cap, "황금 420 등불 만지기"); break;
+        case ACT_BRAZIER: s_cat(buf, cap, "고대 화로에 불 붙이기"); break;
+        case ACT_BOAT: s_cat(buf, cap, g->area == 1 ? "나룻배 타고 돌아가기" : "나룻배 타고 비밀 섬으로"); break;
         default: break;
     }
 }
@@ -461,15 +531,23 @@ static void action_hint(const Game *g, char *buf, int cap)
 static void render_hud(const Game *g, uint16_t *fb)
 {
     char body[128], prog[128], buf[160];
-    int i, phase = (g->chapter == 5) ? TIME_NIGHT : day_phase(g->day_time);
+    int i, phase = (g->area == 0 && g->chapter == 5) ? TIME_NIGHT : day_phase(g->day_time);
 
     gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(20, 30, 52), RGB8(14, 22, 40));
 
     draw_minimap(g, fb);
 
-    /* chapter tracker panel */
+    /* chapter tracker panel (shortened title when the full name exceeds the panel) */
     panel(fb, HUD_CH_X, HUD_CH_Y, HUD_CH_W, HUD_CH_H, COL_PANEL, COL_GOLD);
-    gfx_text(fb, HUD_CH_X + 6, HUD_CH_Y + 5, chapter_titles[g->chapter], COL_GOLD, 1);
+    {
+        const char *ct = chapter_titles[g->chapter];
+        if (gfx_text_width(ct, 1) > HUD_CH_W - 12) {
+            if (g->chapter == 6) ct = "제6장 · 등대 너머 항해";
+            else if (g->chapter == 7) ct = "제7장 · 잠든 15번째";
+            else if (g->chapter == 8) ct = "제8장 · 조합의 성소";
+        }
+        gfx_text(fb, HUD_CH_X + 6, HUD_CH_Y + 5, ct, COL_GOLD, 1);
+    }
     gfx_hline(fb, HUD_CH_X + 5, HUD_CH_X + HUD_CH_W - 6, HUD_CH_Y + 16, RGB8(70, 96, 140));
     quest_text(g, body, sizeof(body), prog);
     draw_wrap(fb, HUD_CH_X + 6, HUD_CH_Y + 25, body, COL_TEXT, HUD_CH_W - 12, 2, 12);
@@ -502,12 +580,21 @@ static void render_hud(const Game *g, uint16_t *fb)
     s_cat(buf, sizeof(buf), "  열매 ");
     s_cat_int(buf, sizeof(buf), g->berry);
     label(fb, HUD_BAG_X + 8, HUD_BAG_Y + 6, buf, COL_TEXT);
-    s_copy(buf, sizeof(buf), "물고기 ");
-    s_cat_int(buf, sizeof(buf), g->fish);
-    s_cat(buf, sizeof(buf), " · -2어 ");
-    s_cat_int(buf, sizeof(buf), g->fish_m2);
-    s_cat(buf, sizeof(buf), " · 황금 420 붕어 ");
-    s_cat_int(buf, sizeof(buf), g->fish_gold);
+    if (g->flags & F_ISLAND_REACHED) {
+        s_copy(buf, sizeof(buf), "물고기 ");
+        s_cat_int(buf, sizeof(buf), g->fish);
+        s_cat(buf, sizeof(buf), " · -4어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_m4);
+        s_cat(buf, sizeof(buf), " · 황금 420 상어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_shark);
+    } else {
+        s_copy(buf, sizeof(buf), "물고기 ");
+        s_cat_int(buf, sizeof(buf), g->fish);
+        s_cat(buf, sizeof(buf), " · -2어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_m2);
+        s_cat(buf, sizeof(buf), " · 황금 420 붕어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_gold);
+    }
     label(fb, HUD_BAG_X + 8, HUD_BAG_Y + 17, buf, COL_TEXT);
 
     /* status strip: time + cheer bar + starlight */
@@ -572,22 +659,36 @@ static void render_fish(const Game *g, uint16_t *fb)
     int by;
     char buf[96];
 
-    gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(20, 70, 120), RGB8(16, 110, 150));
+    if (g->area == 1)
+        gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(14, 108, 128), RGB8(22, 158, 164));
+    else
+        gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(20, 70, 120), RGB8(16, 110, 150));
     /* shimmering water lines */
     for (i = 0; i < 14; i++) {
         int wxx = (i * 53 + g->frames / 2) % (VIEW_W + 40) - 20;
         int wy = 14 + i * 13;
-        uint16_t wc = (i & 1) ? RGB8(40, 120, 168) : RGB8(30, 100, 150);
+        uint16_t wc;
+        if (g->area == 1) wc = (i & 1) ? RGB8(60, 180, 190) : RGB8(40, 150, 164);
+        else wc = (i & 1) ? RGB8(40, 120, 168) : RGB8(30, 100, 150);
         gfx_hline(fb, wxx, wxx + 18, wy, wc);
     }
     /* cancel button */
     panel(fb, FISH_CANCEL_X, FISH_CANCEL_Y, FISH_CANCEL_W, FISH_CANCEL_H, COL_PANEL, COL_BORDER);
     gfx_text_center(fb, FISH_CANCEL_X + FISH_CANCEL_W / 2, FISH_CANCEL_Y + 4, "그만", COL_TEXT, 1);
     /* counts */
-    s_copy(buf, sizeof(buf), "물고기 ");
-    s_cat_int(buf, sizeof(buf), g->fish);
-    s_cat(buf, sizeof(buf), " · -2어 ");
-    s_cat_int(buf, sizeof(buf), g->fish_m2);
+    if (g->area == 1) {
+        s_copy(buf, sizeof(buf), "물고기 ");
+        s_cat_int(buf, sizeof(buf), g->fish);
+        s_cat(buf, sizeof(buf), " · -4어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_m4);
+        s_cat(buf, sizeof(buf), " · 상어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_shark);
+    } else {
+        s_copy(buf, sizeof(buf), "물고기 ");
+        s_cat_int(buf, sizeof(buf), g->fish);
+        s_cat(buf, sizeof(buf), " · -2어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_m2);
+    }
     gfx_text(fb, 8, 8, buf, RGB8(220, 240, 255), 1);
 
     if (g->fish_phase == 0) {
@@ -643,19 +744,40 @@ static void render_fish(const Game *g, uint16_t *fb)
         /* result overlay */
         panel(fb, 22, 34, 212, 124, RGB8(16, 26, 48), COL_GOLD);
         if (g->fish_kind >= 0) {
-            uint16_t fc = g->fish_kind == 2 ? RGB8(255, 214, 90) : (g->fish_kind == 1 ? RGB8(120, 220, 255) : RGB8(250, 180, 110));
+            uint16_t fc;
             int fx = 128 + ((g->frames / 6) & 1 ? 2 : 0);
-            /* fish body */
-            gfx_fill_ellipse(fb, fx, 82, 34, 17, fc);
-            gfx_fill_tri(fb, fx - 30, 82, fx - 50, 68, fx - 50, 96, fc);
-            gfx_fill_ellipse(fb, fx + 6, 78, 16, 7, gfx_mix(fc, COL_WHITE, 6));
-            gfx_fill_circle(fb, fx + 18, 78, 4, COL_WHITE);
-            gfx_fill_circle(fb, fx + 19, 78, 2, COL_DARK);
-            gfx_fill_circle(fb, fx - 4, 76, 2, COL_DARK);
-            gfx_fill_circle(fb, fx - 10, 86, 2, COL_DARK);
-            if (g->fish_kind == 2) {
-                gfx_star4(fb, fx - 18, 72, 4, COL_WHITE);
-                gfx_star4(fb, fx + 2, 90, 3, COL_WHITE);
+            if (g->fish_kind == 5) fc = RGB8(255, 208, 76);
+            else if (g->fish_kind == 4) fc = RGB8(130, 226, 255);
+            else if (g->fish_kind == 3) fc = RGB8(255, 156, 110);
+            else fc = g->fish_kind == 2 ? RGB8(255, 214, 90) : (g->fish_kind == 1 ? RGB8(120, 220, 255) : RGB8(250, 180, 110));
+            if (g->fish_kind == 5) {
+                /* 황금 420 상어: big golden shark with dorsal fin & star sparkles */
+                gfx_fill_ellipse(fb, fx, 82, 42, 19, RGB8(150, 104, 30));
+                gfx_fill_ellipse(fb, fx, 81, 40, 17, fc);
+                gfx_fill_tri(fb, fx - 34, 82, fx - 58, 64, fx - 58, 100, fc);
+                gfx_fill_tri(fb, fx - 4, 68, fx + 10, 50, fx + 16, 70, RGB8(255, 236, 150));
+                gfx_fill_ellipse(fb, fx + 8, 88, 22, 8, RGB8(255, 244, 200));
+                gfx_fill_circle(fb, fx + 24, 77, 4, COL_WHITE);
+                gfx_fill_circle(fb, fx + 25, 77, 2, COL_DARK);
+                gfx_fill_rect(fb, fx + 8, 86, 3, 8, RGB8(196, 142, 52));
+                gfx_fill_rect(fb, fx + 18, 86, 3, 8, RGB8(196, 142, 52));
+                gfx_star4(fb, fx - 22, 68, 5, COL_WHITE);
+                gfx_star4(fb, fx + 4, 62, 4, COL_GOLD);
+                gfx_star4(fb, fx + 30, 94, 4, COL_WHITE);
+                gfx_star4(fb, fx - 44, 90, 3, COL_GOLD);
+            } else {
+                /* fish body */
+                gfx_fill_ellipse(fb, fx, 82, 34, 17, fc);
+                gfx_fill_tri(fb, fx - 30, 82, fx - 50, 68, fx - 50, 96, fc);
+                gfx_fill_ellipse(fb, fx + 6, 78, 16, 7, gfx_mix(fc, COL_WHITE, 6));
+                gfx_fill_circle(fb, fx + 18, 78, 4, COL_WHITE);
+                gfx_fill_circle(fb, fx + 19, 78, 2, COL_DARK);
+                gfx_fill_circle(fb, fx - 4, 76, 2, COL_DARK);
+                gfx_fill_circle(fb, fx - 10, 86, 2, COL_DARK);
+                if (g->fish_kind == 2 || g->fish_kind == 4) {
+                    gfx_star4(fb, fx - 18, 72, 4, COL_WHITE);
+                    gfx_star4(fb, fx + 2, 90, 3, COL_WHITE);
+                }
             }
             gfx_text_center(fb, cx, 108, fish_name[g->fish_kind], COL_WHITE, 2);
             s_copy(buf, sizeof(buf), "잡았다! 보상 +");
@@ -680,54 +802,88 @@ static void render_fish(const Game *g, uint16_t *fb)
 static void render_dex(const Game *g, uint16_t *fb)
 {
     int i;
+    int ssang = (g->flags & F_SSANG_AWAKENED) != 0;
     int met = 0;
     for (i = 0; i < CONS_COUNT; i++) if (g->met_mask & (1u << i)) met++;
+    if (ssang) met++;
     gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(22, 32, 58), RGB8(12, 18, 38));
     gfx_text(fb, 8, 5, "피클 도감", COL_GOLD, 1);
     {
         char buf[64];
         s_copy(buf, sizeof(buf), "만난 친구 ");
         s_cat_int(buf, sizeof(buf), met);
-        s_cat(buf, sizeof(buf), "/14");
+        s_cat(buf, sizeof(buf), ssang ? "/15" : "/14");
         gfx_text_right(fb, DEX_CLOSE_X - 6, 5, buf, COL_DIM, 1);
     }
     panel(fb, DEX_CLOSE_X, DEX_CLOSE_Y, DEX_CLOSE_W, DEX_CLOSE_H, COL_PANEL, COL_BORDER);
     gfx_text_center(fb, DEX_CLOSE_X + DEX_CLOSE_W / 2, DEX_CLOSE_Y + 3, "닫기", COL_TEXT, 1);
 
-    for (i = 0; i < CONS_COUNT; i++) {
-        int rx, ry, rw, rh, sel = (g->dex_sel == i);
-        int known = (g->met_mask & (1u << i)) != 0;
-        dex_cell_rect(i, &rx, &ry, &rw, &rh);
-        panel(fb, rx, ry, rw, rh, sel ? COL_PANEL2 : COL_PANEL, sel ? COL_GOLD : COL_BORDER);
-        /* round icon */
-        {
-            int cx = rx + 11, cy = ry + rh / 2;
-            gfx_fill_circle(fb, cx, cy, 8, gfx_shade(cons_color(i), 10, 16));
-            gfx_jamo_big(fb, cx - 5, cy - 5, i, 1, COL_WHITE, 0);
-        }
-        if (known) {
-            gfx_text(fb, rx + 23, ry + 2, cons_name[i], COL_TEXT, 1);
-            gfx_text(fb, rx + 23, ry + 11, cons_role[i], COL_DIM, 1);
-        } else {
-            gfx_text(fb, rx + 23, ry + 3, "???", COL_DIM, 1);
-            gfx_text(fb, rx + 23, ry + 11, "아직 못 만났어요", RGB8(110, 122, 150), 1);
+    /* legendary 15th ㅃ chip in the header */
+    {
+        int rx, ry, rw, rh, sel = (g->dex_sel == CONS_SSANG);
+        dex_legend_rect(&rx, &ry, &rw, &rh);
+        panel(fb, rx, ry, rw, rh, sel ? RGB8(96, 74, 40) : (ssang ? RGB8(66, 52, 40) : COL_PANEL),
+              sel ? COL_GOLD : (ssang ? RGB8(210, 160, 80) : COL_BORDER));
+        if (ssang)
+            gfx_text_center(fb, rx + rw / 2, ry + 3, "ㅃ 빠밤이", sel ? COL_GOLD : RGB8(255, 224, 150), 1);
+        else
+            gfx_text_center(fb, rx + rw / 2, ry + 3, "??? 15번", RGB8(120, 120, 150), 1);
+    }
+
+    {
+        /* compact one-line dex roles (full role text stays in the footer) */
+        static const char *const role_short[CONS_COUNT] = {
+            "우체부", "상점", "숲지기", "정원사", "요리사", "목수", "낚시꾼",
+            "수수께끼", "화가", "음악가", "기술자", "길잡이", "뱃사공", "대장"
+        };
+        for (i = 0; i < CONS_COUNT; i++) {
+            int rx, ry, rw, rh, sel = (g->dex_sel == i);
+            int known = (g->met_mask & (1u << i)) != 0;
+            dex_cell_rect(i, &rx, &ry, &rw, &rh);
+            panel(fb, rx, ry, rw, rh, sel ? COL_PANEL2 : COL_PANEL, sel ? COL_GOLD : COL_BORDER);
+            /* round icon */
+            {
+                int cx = rx + 11, cy = ry + rh / 2;
+                gfx_fill_circle(fb, cx, cy, 8, gfx_shade(cons_color(i), 10, 16));
+                gfx_jamo_big(fb, cx - 5, cy - 5, i, 1, COL_WHITE, 0);
+            }
+            /* one clean, vertically centred line: name + compact role */
+            gfx_text(fb, rx + 22, ry + 9, known ? cons_name[i] : "???", known ? COL_TEXT : COL_DIM, 1);
+            gfx_text(fb, rx + 22 + gfx_text_width(known ? cons_name[i] : "???", 1) + 5, ry + 9,
+                     known ? role_short[i] : "비밀 친구",
+                     known ? RGB8(176, 200, 232) : RGB8(116, 128, 156), 1);
         }
     }
     /* footer detail */
     panel(fb, 2, 166, 252, 24, COL_PANEL, COL_BORDER);
     {
         int s = g->dex_sel;
-        if (s < 0 || s >= CONS_COUNT) s = 0;
-        if (g->met_mask & (1u << s)) {
-            char left[64];
-            s_copy(left, sizeof(left), cons_name[s]);
-            s_cat(left, sizeof(left), " · ");
-            s_cat(left, sizeof(left), cons_role[s]);
-            gfx_text(fb, 6, 170, left, COL_TEXT, 1);
-            draw_hearts(fb, 196, 170, g->friendship[s], 5);
-            gfx_text_center(fb, VIEW_W / 2, 182, cons_fav[s], RGB8(255, 224, 170), 1);
+        if (s == CONS_SSANG) {
+            if (ssang) {
+                char left[64];
+                s_copy(left, sizeof(left), cons_name[CONS_SSANG]);
+                s_cat(left, sizeof(left), " · ");
+                s_cat(left, sizeof(left), cons_role[CONS_SSANG]);
+                gfx_text(fb, 6, 170, left, COL_GOLD, 1);
+                draw_hearts(fb, 196, 170, g->friendship[CONS_SSANG], 5);
+                gfx_text_center(fb, VIEW_W / 2, 182, cons_fav[CONS_SSANG], RGB8(255, 224, 170), 1);
+            } else {
+                gfx_text_center(fb, VIEW_W / 2, 170, "15번째 전설의 피클", RGB8(210, 170, 90), 1);
+                gfx_text_center(fb, VIEW_W / 2, 182, "비밀 섬의 제단에서 잠들어 있어요!", COL_DIM, 1);
+            }
         } else {
-            gfx_text_center(fb, VIEW_W / 2, 175, "피클의 숲에서 친구를 만나 보세요!", COL_DIM, 1);
+            if (s < 0 || s >= CONS_COUNT) s = 0;
+            if (g->met_mask & (1u << s)) {
+                char left[64];
+                s_copy(left, sizeof(left), cons_name[s]);
+                s_cat(left, sizeof(left), " · ");
+                s_cat(left, sizeof(left), cons_role[s]);
+                gfx_text(fb, 6, 170, left, COL_TEXT, 1);
+                draw_hearts(fb, 196, 170, g->friendship[s], 5);
+                gfx_text_center(fb, VIEW_W / 2, 182, cons_fav[s], RGB8(255, 224, 170), 1);
+            } else {
+                gfx_text_center(fb, VIEW_W / 2, 175, "피클의 숲에서 친구를 만나 보세요!", COL_DIM, 1);
+            }
         }
     }
 }
@@ -742,11 +898,11 @@ static void render_bag(const Game *g, uint16_t *fb)
     int y;
     gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(22, 32, 58), RGB8(12, 18, 38));
     gfx_text(fb, 8, 6, "가방", COL_GOLD, 1);
-    gfx_text_center(fb, VIEW_W / 2, 6, g->town_name, COL_DIM, 1);
+    gfx_text_center(fb, VIEW_W / 2, 6, g->area == 1 ? "비밀 섬" : g->town_name, COL_DIM, 1);
     panel(fb, HOUSE_CLOSE_X, HOUSE_CLOSE_Y, HOUSE_CLOSE_W, HOUSE_CLOSE_H, COL_PANEL, COL_BORDER);
     gfx_text_center(fb, HOUSE_CLOSE_X + HOUSE_CLOSE_W / 2, HOUSE_CLOSE_Y + 4, "닫기", COL_TEXT, 1);
 
-    y = 34;
+    y = 26;
     /* coin */
     gfx_fill_circle(fb, 16, y + 4, 6, COL_GOLD);
     gfx_fill_circle(fb, 16, y + 4, 3, RGB8(255, 248, 200));
@@ -776,12 +932,28 @@ static void render_bag(const Game *g, uint16_t *fb)
     s_cat_int(buf, sizeof(buf), g->fish_gold);
     label(fb, 28, y, buf, COL_TEXT);
     y += 20;
+    if (g->flags & F_ISLAND_REACHED) {
+        /* island fish: -4어 & 황금 420 상어 */
+        gfx_fill_ellipse(fb, 16, y + 4, 8, 4, RGB8(255, 208, 76));
+        gfx_fill_tri(fb, 8, y + 4, 3, y, 3, y + 8, RGB8(255, 208, 76));
+        s_copy(buf, sizeof(buf), "섬 물고기  -4어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_m4);
+        s_cat(buf, sizeof(buf), "   황금 420 상어 ");
+        s_cat_int(buf, sizeof(buf), g->fish_shark);
+        label(fb, 28, y, buf, COL_GOLD);
+        y += 20;
+    }
     /* shards + power core */
     gfx_star4(fb, 16, y + 4, 6, COL_GOLD);
     s_copy(buf, sizeof(buf), "별빛 조각 ");
     s_cat_int(buf, sizeof(buf), g->shards);
     s_cat(buf, sizeof(buf), "/3   파워 코어 ");
     s_cat(buf, sizeof(buf), (g->flags & F_HAS_PART) ? "있음" : ((g->flags & F_PART_GIVEN) ? "전달함" : "없음"));
+    if (g->flags & F_ISLAND_REACHED) {
+        s_cat(buf, sizeof(buf), "   룬 ");
+        s_cat_int(buf, sizeof(buf), ((g->rune_mask & 1) ? 1 : 0) + ((g->rune_mask & 2) ? 1 : 0) + ((g->rune_mask & 4) ? 1 : 0));
+        s_cat(buf, sizeof(buf), "/3");
+    }
     label(fb, 28, y, buf, COL_TEXT);
     y += 20;
     /* tools */
@@ -809,14 +981,14 @@ static void render_bag(const Game *g, uint16_t *fb)
     /* friendship total */
     {
         int tot = 0, i;
-        for (i = 0; i < CONS_COUNT; i++) tot += g->friendship[i];
+        for (i = 0; i < CONS_TOTAL; i++) tot += g->friendship[i];
         s_copy(buf, sizeof(buf), "친구들 우정 하트 ");
         s_cat_int(buf, sizeof(buf), tot);
-        s_cat(buf, sizeof(buf), "/70");
+        s_cat(buf, sizeof(buf), "/75");
         label(fb, 28, y, buf, COL_TEXT);
         (void)tot;
     }
-    gfx_text_center(fb, VIEW_W / 2, 176, "저장 버튼을 누르면 pickle_forest.sav에 기록돼요", COL_DIM, 1);
+    gfx_text_center(fb, VIEW_W / 2, 184, "저장 버튼을 누르면 pickle_forest.sav에 기록돼요", COL_DIM, 1);
 }
 
 /* ====================================================================== */
@@ -943,9 +1115,9 @@ static void render_house(const Game *g, uint16_t *fb)
 /*  credits bottom                                                         */
 /* ====================================================================== */
 
-static const char *const kCreditLines[] = {
+static const char *const kCreditBase[] = {
     "PICKLE FOREST DS",
-    "모여봐요 피클의 숲 DS",
+    "v1.1.0 · 모여봐요 피클의 숲 DS",
     "",
     "우리는 다 만들지 않는다.",
     "우리는 조합한다.",
@@ -965,9 +1137,46 @@ static const char *const kCreditLines[] = {
     "- 끝 -"
 };
 
+static const char *const kCreditTrue[] = {
+    "PICKLE FOREST DS",
+    "v1.1.0 · 모여봐요 피클의 숲 DS",
+    "",
+    "우리는 다 만들지 않는다.",
+    "우리는 조합한다.",
+    "",
+    "기획 · 코딩 · 픽셀아트",
+    "트래버 x 권은우",
+    "",
+    "14자음 피클 친구들",
+    "ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅅ",
+    "ㅇ ㅈ ㅊ ㅋ ㅌ ㅍ ㅎ",
+    "",
+    "조합 4KB에 담은 별빛",
+    "-2어와 황금 420 붕어",
+    "",
+    "제6~8장 · 420 등대 너머의 비밀 섬",
+    "빠밤이 · 쌍비읍의 수호자",
+    "-4어와 황금 420 상어",
+    "",
+    "우리가 함께 만든 모든 순간이 하나의 코드다",
+    "",
+    "TRUE ENDING",
+    "",
+    "- 끝 -"
+};
+
 static void render_credits(const Game *g, uint16_t *fb)
 {
-    int i, n = (int)(sizeof(kCreditLines) / sizeof(kCreditLines[0]));
+    int i, n;
+    const char *const *lines;
+    int true_cred = (g->flags & F_SHRINE_DONE) != 0;
+    if (true_cred) {
+        lines = kCreditTrue;
+        n = (int)(sizeof(kCreditTrue) / sizeof(kCreditTrue[0]));
+    } else {
+        lines = kCreditBase;
+        n = (int)(sizeof(kCreditBase) / sizeof(kCreditBase[0]));
+    }
     gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(14, 16, 42), RGB8(28, 22, 56));
     /* twinkling background stars */
     for (i = 0; i < 40; i++) {
@@ -978,15 +1187,102 @@ static void render_credits(const Game *g, uint16_t *fb)
     }
     for (i = 0; i < n; i++) {
         int y = 30 + i * 26 - (g->credits_timer * 3) / 4;
-        if (y < 6 || y > VIEW_H - 14) continue;
-        if (!kCreditLines[i][0]) continue;
-        if (i == 0) gfx_text_center(fb, VIEW_W / 2, y, kCreditLines[i], COL_GOLD, 2);
-        else if (i == 1) gfx_text_center(fb, VIEW_W / 2, y, kCreditLines[i], COL_TEXT, 1);
-        else if (i == 3 || i == 4) gfx_text_center(fb, VIEW_W / 2, y, kCreditLines[i], RGB8(255, 232, 150), 2);
-        else gfx_text_center(fb, VIEW_W / 2, y, kCreditLines[i], COL_TEXT, 1);
+        const char *t = lines[i];
+        /* never draw a line half-clipped at the top or bottom (or under the prompt) */
+        if (y < 6 || y > VIEW_H - 26) continue;
+        if (!t[0]) continue;
+        if (strcmp(t, "PICKLE FOREST DS") == 0 || strcmp(t, "TRUE ENDING") == 0 ||
+            strcmp(t, "우리는 다 만들지 않는다.") == 0 || strcmp(t, "우리는 조합한다.") == 0) {
+            gfx_text_center(fb, VIEW_W / 2, y, t, COL_GOLD, 2);
+        } else if (strcmp(t, "우리가 함께 만든 모든 순간이 하나의 코드다") == 0) {
+            gfx_text_center(fb, VIEW_W / 2, y, t, RGB8(255, 232, 150), 1);
+        } else if (i == 1) {
+            gfx_text_center(fb, VIEW_W / 2, y, t, COL_TEXT, 1);
+        } else {
+            gfx_text_center(fb, VIEW_W / 2, y, t, COL_TEXT, 1);
+        }
     }
     if (g->credits_timer > 120 && ((g->frames / 18) & 1))
         gfx_text_center(fb, VIEW_W / 2, 176, "A / 터치: 자유 놀이로", COL_GOLD, 1);
+}
+
+/* ====================================================================== */
+/*  v1.1.0 boat voyage cutscene bottom screen                              */
+/* ====================================================================== */
+
+static void render_boat_bottom(const Game *g, uint16_t *fb)
+{
+    int i;
+    char lines[4][72];
+    int nl;
+    const char *msg1 = g->boat_dir ? "출렁출렁... 고향 같은 피클의 숲으로 돌아가는 길!" : "출렁출렁... 달빛 물결을 가르며 나룻배가 미끄러진다!";
+    const char *msg2 = g->boat_dir ? "저 앞에 따뜻한 불빛이 반짝반짝!" : "420 등대가 뒤로 멀어지고, 저 앞에 비밀 섬이 보인다!";
+    int prog = (g->boat_frames * 100) / BOAT_CUTSCENE_FRAMES;
+    if (prog > 100) prog = 100;
+    gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(12, 40, 84), RGB8(8, 22, 56));
+    /* shimmering moonlit wave arcs */
+    for (i = 0; i < 9; i++) {
+        int wy = 112 + i * 9;
+        int off = (g->boat_frames / 2 + i * 31) % 60;
+        gfx_hline(fb, off, off + 40, wy, (i & 1) ? RGB8(34, 96, 138) : RGB8(24, 74, 116));
+        gfx_hline(fb, off + 110, off + 150, wy, (i & 1) ? RGB8(24, 74, 116) : RGB8(34, 96, 138));
+    }
+    /* ㅍ 피읖이 portrait */
+    panel(fb, 6, 6, 56, 56, RGB8(22, 54, 70), cons_color(CONS_PIEUP));
+    {
+        int bounce = ((g->frames / 8) & 1) ? -1 : 0;
+        int blink = ((g->frames % 150) < 7);
+        draw_critter_face(fb, 34, 34, CONS_PIEUP, 3, 1, blink, bounce);
+    }
+    panel(fb, 68, 10, 124, 16, COL_PANEL2, cons_color(CONS_PIEUP));
+    gfx_text(fb, 76, 14, "ㅍ 피읖이 · 뱃사공", COL_TEXT, 1);
+    gfx_text(fb, 68, 34, g->boat_dir ? "달빛 귀항 중" : "달빛 항해 중", COL_GOLD, 1);
+    gfx_text(fb, 68, 46, "비밀 섬 · 420 아일랜드", COL_DIM, 1);
+
+    nl = game_text_wrap(msg1, 232, lines, 4);
+    for (i = 0; i < nl && i < 2; i++) gfx_text(fb, 12, 76 + i * 14, lines[i], COL_TEXT, 1);
+    nl = game_text_wrap(msg2, 232, lines, 4);
+    for (i = 0; i < nl && i < 2; i++) gfx_text(fb, 12, 108 + i * 14, lines[i], RGB8(255, 232, 150), 1);
+
+    /* voyage progress bar */
+    gfx_fill_round_rect(fb, 24, 148, 208, 14, 5, COL_BORDER);
+    gfx_fill_round_rect(fb, 26, 150, 204, 10, 4, RGB8(16, 30, 58));
+    {
+        int w = (204 * prog) / 100;
+        if (w > 2) gfx_fill_round_rect(fb, 26, 150, w, 10, 4, RGB8(255, 210, 90));
+        gfx_fill_circle(fb, 26 + w, 155, 5, COL_WHITE);
+        gfx_fill_circle(fb, 26 + w, 155, 3, RGB8(255, 190, 60));
+    }
+    gfx_text_center(fb, VIEW_W / 2, 168, g->boat_dir ? "피클의 숲이 기다려요!" : "수평선 너머 비밀 섬으로!", RGB8(220, 240, 255), 1);
+    if ((g->frames / 16) & 1) gfx_text_center(fb, VIEW_W / 2, 182, "A / 터치: 건너뛰기", COL_GOLD, 1);
+}
+
+/* ====================================================================== */
+/*  v1.1.0 true ending bottom screen                                       */
+/* ====================================================================== */
+
+static void render_true_ending_bottom(const Game *g, uint16_t *fb)
+{
+    int i;
+    gfx_gradient_rect(fb, 0, 0, VIEW_W, VIEW_H, RGB8(18, 12, 46), RGB8(46, 24, 58));
+    for (i = 0; i < 36; i++) {
+        uint32_t h = (uint32_t)(i * 733 + 19);
+        int sx = (int)((h * 2654435761u >> 16) % VIEW_W);
+        int sy = (int)((h * 40503u >> 8) % VIEW_H);
+        if (((g->frames / 8 + i) & 7) == 0) gfx_pixel(fb, sx, sy, RGB8(255, 236, 160));
+    }
+    gfx_round_rect_line(fb, 8, 8, 240, 176, 8, RGB8(210, 170, 80));
+    gfx_text_center(fb, VIEW_W / 2, 20, "TRUE ENDING", COL_GOLD, 2);
+    gfx_text_center(fb, VIEW_W / 2, 48, "우리가 함께 만든", COL_GOLD, 2);
+    gfx_text_center(fb, VIEW_W / 2, 74, "모든 순간이", COL_GOLD, 2);
+    gfx_text_center(fb, VIEW_W / 2, 100, "하나의 코드다", RGB8(255, 248, 214), 2);
+    gfx_text_center(fb, VIEW_W / 2, 128, "진짜 조합의 성소 · v1.1.0", RGB8(224, 204, 160), 1);
+    for (i = 0; i < CONS_TOTAL; i++) {
+        int cx = 30 + i * 14;
+        gfx_jamo_big(fb, cx - 5, 143, i, 1, cons_color(i), 0);
+    }
+    if (g->true_end_frames > 30 && ((g->frames / 18) & 1))
+        gfx_text_center(fb, VIEW_W / 2, 170, "A / 터치로 크레딧으로", COL_GOLD, 1);
 }
 
 /* ====================================================================== */
@@ -1014,6 +1310,8 @@ void game_render_bottom(const Game *g, uint16_t *fb)
         case BOT_HOUSE: render_house(g, fb); break;
         case BOT_CREDITS: render_credits(g, fb); break;
         case BOT_PICKER: render_picker(g, fb); break;
+        case BOT_BOAT: render_boat_bottom(g, fb); break;
+        case BOT_TRUE_ENDING: render_true_ending_bottom(g, fb); break;
         default: render_hud(g, fb); break;
     }
 }
@@ -1098,6 +1396,7 @@ void ui_render_title_top(const Game *g, uint16_t *fb)
     gfx_text_center(fb, VIEW_W / 2, 18, "모여봐요", gold ? COL_GOLD : RGB8(255, 224, 150), 1);
     gfx_text_center_shadow(fb, VIEW_W / 2, 32, "피클의 숲", COL_WHITE, RGB8(30, 50, 90), 3);
     gfx_text_center(fb, VIEW_W / 2, 70, "PICKLE FOREST DS", gold ? COL_GOLD : RGB8(200, 226, 255), 1);
+    gfx_text_center(fb, VIEW_W / 2, 84, "v1.1.0 · 420 등대 너머의 비밀 섬", gold ? COL_GOLD : RGB8(255, 224, 150), 1);
 
     /* drifting starlight motes */
     for (i = 0; i < 14; i++) {
@@ -1225,5 +1524,141 @@ void ui_render_arrival_top(const Game *g, uint16_t *fb)
         int w = (g->arrival_fade * VIEW_W) / 18;
         if (w > VIEW_W) w = VIEW_W;
         gfx_fill_rect(fb, 0, 0, w, VIEW_H, COL_WHITE);
+    }
+}
+static uint32_t h32_ui(uint32_t x)
+{
+    x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
+    return x;
+}
+
+
+/* ====================================================================== */
+/*  v1.1.0 true ending top scene: grand golden starlight fireworks         */
+/* ====================================================================== */
+
+void ui_render_true_ending_top(const Game *g, uint16_t *fb)
+{
+    static const int8_t cx12[12] = { 100, 87, 50, 0, -50, -87, -100, -87, -50, 0, 50, 87 };
+    static const int8_t cy12[12] = { 0, 50, 87, 100, 87, 50, 0, -50, -87, -100, -87, -50 };
+    int i, t = g->frames;
+    int x, y;
+
+    /* royal night sky fading to a golden horizon */
+    gfx_gradient_rect(fb, 0, 0, VIEW_W, 96, RGB8(8, 10, 36), RGB8(32, 20, 64));
+    gfx_gradient_rect(fb, 0, 96, VIEW_W, 58, RGB8(32, 20, 64), RGB8(128, 78, 86));
+    gfx_gradient_rect(fb, 0, 154, VIEW_W, 38, RGB8(18, 52, 76), RGB8(10, 26, 46));
+
+    /* twinkling stars */
+    for (i = 0; i < 90; i++) {
+        uint32_t h = h32_ui((uint32_t)(i * 977 + 53));
+        int sx = (int)(h % VIEW_W);
+        int sy = (int)((h >> 9) % 120);
+        int tw = (t / 6 + i * 5) % 16;
+        uint16_t c = tw < 8 ? RGB8(250, 244, 220) : RGB8(160, 160, 220);
+        if (i % 6 == 0) gfx_star4(fb, sx, sy, 2, COL_GOLD);
+        else gfx_pixel(fb, sx, sy, c);
+    }
+    /* moon */
+    gfx_fill_circle(fb, 228, 26, 13, RGB8(120, 110, 130));
+    gfx_fill_circle(fb, 228, 26, 11, RGB8(255, 250, 220));
+    gfx_fill_circle(fb, 224, 23, 3, RGB8(232, 222, 186));
+    gfx_fill_circle(fb, 232, 30, 2, RGB8(232, 222, 186));
+
+    /* grand golden starlight fireworks: 7 rotating bursts */
+    for (i = 0; i < 7; i++) {
+        int cyc = 96 + i * 13;
+        int age = (t + i * 37) % cyc;
+        int bx = 36 + (i * 53 + 17) % 188;
+        int by = 28 + (i * 29 + 11) % 62;
+        int rad, k;
+        uint16_t col;
+        if (age > 76) continue;
+        rad = 4 + (age * 42) / 76;
+        {
+            static const uint8_t fw_cols[4][3] = { { 255, 218, 96 }, { 255, 158, 224 }, { 132, 230, 255 }, { 255, 248, 210 } };
+            int ci = i & 3;
+            col = RGB8(fw_cols[ci][0], fw_cols[ci][1], fw_cols[ci][2]);
+        }
+        for (k = 0; k < 12; k++) {
+            int r0 = rad * 2 / 5;
+            int x0 = bx + (cx12[k] * r0) / 100;
+            int y0 = by + (cy12[k] * r0) / 70;
+            int x1 = bx + (cx12[k] * rad) / 100;
+            int y1 = by + (cy12[k] * rad) / 70;
+            gfx_line(fb, x0, y0, x1, y1, col);
+            if ((age + k) % 3 == 0) gfx_star4(fb, x1, y1, (age < 40) ? 2 : 1, (k & 1) ? COL_WHITE : COL_GOLD);
+            else gfx_star4(fb, x1, y1, 1, col);
+        }
+        gfx_star4(fb, bx, by, age < 20 ? 4 : 2, COL_WHITE);
+        if (age < 32) gfx_fill_circle(fb, bx, by, 2, RGB8(255, 250, 220));
+    }
+
+    /* big golden ㅃ constellation in the sky */
+    {
+        int jx = 128 - 14, jy = 40;
+        gfx_circle(fb, 128, 52, 27 + ((t >> 4) & 1), RGB8(140, 106, 44));
+        gfx_jamo_big(fb, jx, jy, CONS_SSANG, 2, COL_GOLD, RGB8(96, 60, 24));
+        for (i = 0; i < 8; i++) {
+            int a = i * 32 + (t / 2);
+            int ang = a & 255;
+            int idx = ang >> 5;
+            int sx = 128 + (int)(cx12[idx]) * 34 / 100;
+            int sy = 52 + (int)(cy12[idx]) * 26 / 100;
+            gfx_star4(fb, sx, sy, 2 + (i & 1), (i & 1) ? COL_GOLD : COL_WHITE);
+        }
+    }
+
+    /* sea horizon waves + island shrine silhouette + all 15 Pickles */
+    for (y = 154; y < VIEW_H; y++) {
+        for (x = 0; x < VIEW_W; x++) {
+            uint16_t c = RGB8(14, 48, 72);
+            if (((x + y * 2 + t / 3) % 32) < 8 && (y & 1)) c = RGB8(26, 86, 108);
+            if (((x * 3 + y + t / 2) % 48) == 0) c = RGB8(255, 226, 140);
+            fb[y * VIEW_W + x] = c;
+        }
+    }
+    /* island mound */
+    gfx_fill_ellipse(fb, 128, 196, 116, 42, RGB8(20, 74, 66));
+    gfx_fill_ellipse(fb, 128, 194, 100, 30, RGB8(28, 96, 78));
+    /* shrine silhouette at the centre */
+    gfx_fill_rect(fb, 108, 146, 40, 16, RGB8(170, 162, 206));
+    gfx_fill_rect(fb, 116, 132, 24, 16, RGB8(186, 178, 220));
+    gfx_fill_circle(fb, 128, 138, 8, COL_GOLD);
+    gfx_fill_circle(fb, 128, 138, 4, RGB8(255, 250, 220));
+    gfx_star4(fb, 128, 138, 12 + ((t >> 3) & 1), RGB8(255, 232, 150));
+    /* palm silhouettes */
+    for (i = 0; i < 4; i++) {
+        int px = 48 + i * 54 + (i & 1) * 12;
+        int ph = 24 + (i & 1) * 8;
+        gfx_line(fb, px, 168, px + (i < 2 ? -3 : 3), 168 - ph, RGB8(16, 56, 52));
+        gfx_fill_ellipse(fb, px - 4, 168 - ph, 8, 3, RGB8(18, 64, 56));
+        gfx_fill_ellipse(fb, px + 4, 168 - ph, 8, 3, RGB8(18, 64, 56));
+    }
+    /* 15 Pickles arranged along the shore (14 + ㅃ) */
+    for (i = 0; i < CONS_TOTAL; i++) {
+        int cx = 25 + i * 14 + ((i >= 14) ? 2 : 0);
+        int dxm = cx - 128;
+        int cy = 158 + (dxm * dxm) / 620 + ((t / 10 + i * 3) & 1) * 1;
+        gfx_fill_circle(fb, cx, cy + 5, 6, RGB8(12, 34, 42));
+        gfx_fill_circle(fb, cx, cy + 4, 5, cons_color(i));
+        gfx_jamo_big(fb, cx - 5, cy - 1, i, 1, COL_WHITE, 0);
+    }
+
+    /* falling golden stardust */
+    for (i = 0; i < 44; i++) {
+        int sx = (int)((i * 67 + t / 2) % VIEW_W);
+        int sy = (int)((i * 97 + t / 3 + i * i * 13) % VIEW_H);
+        if (((i + t / 4) % 3) != 0) gfx_pixel(fb, sx, sy, (i & 1) ? COL_GOLD : RGB8(255, 248, 210));
+    }
+
+    /* top pill */
+    {
+        const char *txt = "진짜 조합의 성소 · TRUE ENDING";
+        int w = gfx_text_width(txt, 1) + 20;
+        int px = (VIEW_W - w) / 2;
+        gfx_fill_round_rect(fb, px, 6, w, 16, 6, COL_GOLD);
+        gfx_fill_round_rect(fb, px + 1, 7, w - 2, 14, 5, RGB8(22, 26, 58));
+        gfx_text(fb, px + 10, 10, txt, COL_GOLD, 1);
     }
 }

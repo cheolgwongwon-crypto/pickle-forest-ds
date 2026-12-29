@@ -5,8 +5,9 @@ game's C string literals is supported by the composable Johab engine.
 Supported: modern Hangul syllables U+AC00..U+D7A3 (all 11,172 compose
 dynamically in source/font_kr.h), the 14 standalone consonants
 ㄱ ㄴ ㄷ ㄹ ㅁ ㅂ ㅅ ㅇ ㅈ ㅊ ㅋ ㅌ ㅍ ㅎ (U+3131, 3134, 3137, 3139, 3141,
-3142, 3145, 3147, 3148, 314A, 314B, 314C, 314D, 314E — the 14 Pickles)
-and the middle dot U+00B7 + hearts U+2665/U+2764.  ASCII 0x20..0x7E uses
+3142, 3145, 3147, 3148, 314A, 314B, 314C, 314D, 314E — the 14 Pickles),
+the legendary 15th double consonant ㅃ (U+3143, 빠밤이) and the middle dot
+U+00B7 + hearts U+2665/U+2764.  ASCII 0x20..0x7E uses
 the classic 5x7 font.  Any other non-ASCII code point (a stray full-width
 comma, arrow, emoji, ...) would render as a '?' fallback, so it fails.
 
@@ -16,7 +17,7 @@ import re
 import sys
 
 SRC = ["source/game.c", "source/render.c", "source/ui.c", "source/gfx.c", "source/main.c"]
-EXTRA_OK = {0x314C, 0x00B7, 0x2665, 0x2764,
+EXTRA_OK = {0x314C, 0x00B7, 0x2665, 0x2764, 0x3143,
             0x3131, 0x3134, 0x3137, 0x3139, 0x3141, 0x3142, 0x3145,
             0x3147, 0x3148, 0x314A, 0x314B, 0x314D, 0x314E}
 str_re = re.compile(r'"(?:\\.|[^"\\])*"')

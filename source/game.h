@@ -1,5 +1,5 @@
 /*
- * game.h - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.0.0
+ * game.h - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.0
  * State, rolling-log 3D world data, story, save and renderers.
  * Nintendo DS / DSi homebrew, pure C99 core (no libnds dependency here).
  *
@@ -39,11 +39,19 @@
 #define VIEW_H 192
 
 #define CONS_COUNT 14
+#define CONS_TOTAL 15          /* the 14 village Pickles + legendary ㅃ (빠밤이) */
+#define CONS_SSANG 14          /* ㅃ 빠밤이 · 쌍비읍의 수호자 (Ch.7 awakening) */
 #define BED_COUNT 3
 #define GATHER_COUNT 6
 #define FURN_COUNT 4
 #define STR_COUNT_TOTAL 11
 #define STR_COTTAGE_COUNT 6
+#define ISLAND_STR_COUNT 2
+#define BRAZIER_COUNT 3
+#define ISLAND_RIDDLE_COUNT 2
+#define FISH_KIND_COUNT 6
+#define BOAT_CUTSCENE_FRAMES 300
+#define TRUE_END_FRAMES 420
 
 /* player */
 #define PLAYER_SPEED_Q8 320     /* 1.25 px per 60 Hz frame (Q8) */
@@ -68,7 +76,9 @@
 #define CAP_SHARDS 3
 #define CHEER_MAX 100
 #define GREET_NEED 6
-#define CHAPTER_FREE 6          /* after the ending: endless cozy free play */
+#define CHAPTER_MAX 9           /* 1..8 story + 9 true free play */
+#define CHAPTER_COUNT 10
+#define CHAPTER_FREE 9          /* after the true ending: endless cozy free play */
 #define FESTIVAL_FRAMES 900     /* auto ending after 15 s of festival */
 #define FESTIVAL_MIN 120        /* tree can be "talked to" after 2 s */
 #define CREDITS_LEN 780
@@ -90,15 +100,33 @@
 #define F_GOLD_GLOW     0x2000u
 #define F_QUIZ_DONE     0x4000u
 #define F_ENDING_SEEN   0x8000u
-#define F_ALL_BITS      0xFFFFu
+#define F_ALL_BITS_V1   0xFFFFu
+/* ---- v1.1.0 expansion flags (high 16 bits, flags32 in save v2) ---- */
+#define F_CH6_STARTED    0x00010000u  /* Ch.6 golden message intro script played */
+#define F_CH6_MESSAGE    0x00020000u  /* 420 lighthouse golden message decoded */
+#define F_BOAT_READY     0x00040000u  /* ㅍ readied the boat */
+#define F_ISLAND_REACHED 0x00080000u  /* arrived on 비밀 섬 (Ch.7) */
+#define F_RUNE_RIDDLE    0x00100000u  /* ancient rune: ㅈ/ㅂ island riddles */
+#define F_RUNE_FISH      0x00200000u  /* ancient rune: rare island fish */
+#define F_RUNE_BRAZIER   0x00400000u  /* ancient rune: 3 shrine braziers */
+#define F_SSANG_AWAKENED 0x00800000u  /* ㅃ 빠밤이 awakened */
+#define F_CH8_STARTED    0x01000000u  /* Ch.8 shrine chapter started */
+#define F_SHRINE_DONE    0x02000000u  /* 조합의 제단 activated -> true ending */
+#define F_TRUE_ENDING    0x04000000u  /* true ending + upgraded credits seen */
+#define F_ISLAND_FREE    0x08000000u  /* 비밀 섬 free travel unlocked */
+#define F_ISLAND_LANTERN 0x10000000u  /* 황금 420 island lantern toggle ON */
+#define F_ALL_BITS       0x1FFFFFFFu
+#define F_RUNES_ALL      (F_RUNE_RIDDLE | F_RUNE_FISH | F_RUNE_BRAZIER)
 #define F_QUESTS_DONE   (F_QF_DONE | F_QS_DONE | F_QD_DONE)
 #define F_QUESTS_ACTIVE (F_QF_ACTIVE | F_QS_ACTIVE | F_QD_ACTIVE)
 
 /* -------------------------------------------------------------- save ---- */
 #define SAVE_FILE_NAME "pickle_forest.sav"
 #define SAVE_TMP_NAME  "pickle_forest.tmp"
-#define SAVE_FILE_SIZE 120
-#define SAVE_VERSION   1
+#define SAVE_FILE_SIZE 160
+#define SAVE_VERSION   2
+#define SAVE_VERSION_V1 1
+#define SAVE_V1_SIZE   120
 #define SAVE_MAGIC     0x52464B50u   /* 'P','K','F','R' little endian */
 #define SAVE_OFF_PX          12
 #define SAVE_OFF_PY          14
@@ -129,7 +157,17 @@
 #define SAVE_OFF_PCOLOR      65
 #define SAVE_OFF_PNAME       66
 #define SAVE_OFF_TNAME       90
-#define SAVE_OFF_RESERVED    114
+#define SAVE_OFF_RESERVED_V1 114       /* v1: bytes 114..119 reserved zero */
+/* ---- v1.1.0 v2 extension block (bytes 114..159) ---- */
+#define SAVE_OFF_AREA        114       /* 0 = 피클의 숲, 1 = 비밀 섬 */
+#define SAVE_OFF_RUNE_MASK   115       /* bits: 1 riddle, 2 fish, 4 brazier rune */
+#define SAVE_OFF_BRAZIER_MASK 116      /* bits 0..2: 3 shrine braziers lit */
+#define SAVE_OFF_RIDDLE_MASK 117       /* bits 0..1: ㅈ / ㅂ island riddle solved */
+#define SAVE_OFF_FLAGS32     118       /* u32 full flags (low 16 == bytes 38..39) */
+#define SAVE_OFF_FISH_M4     122       /* -4어 catches */
+#define SAVE_OFF_FISH_SHARK  123       /* 황금 420 상어 catches */
+#define SAVE_OFF_FRIEND_SSANG 124      /* ㅃ 빠밤이 friendship 0..5 */
+#define SAVE_OFF_RESERVED    126       /* bytes 126..159 reserved zero (v2) */
 #define SAVE_NAME_CAP        24
 
 /* ---- TREVOR PET DS save link (trevor_pet.sav, "TRVP" v3, 336 bytes) ----
@@ -169,6 +207,8 @@ typedef enum {
     BOT_HOUSE,
     BOT_CREDITS,
     BOT_PICKER,
+    BOT_BOAT,          /* Ch.6 moonlit boat cutscene (rolling-log waves) */
+    BOT_TRUE_ENDING,   /* Ch.8 grand golden starlight fireworks scene */
     BOT_COUNT
 } BottomMode;
 
@@ -183,10 +223,10 @@ typedef enum { PC_MINT = 0, PC_SKY, PC_PINK, PC_GOLD, PC_COUNT } PlayerColor;
 typedef enum { FURN_DESK = 0, FURN_BED, FURN_TANK, FURN_SERVER, FURN_COUNT_ENUM } FurnId;
 
 typedef enum {
-    T_GRASS = 0, T_MEADOW, T_STONE, T_DIRT, T_WATER, T_BRIDGE, T_SOIL, T_COUNT
+    T_GRASS = 0, T_MEADOW, T_STONE, T_DIRT, T_WATER, T_BRIDGE, T_SOIL, T_SAND, T_COUNT
 } TileKind;
 
-typedef enum { STR_HOUSE = 0, STR_SHOP, STR_SERVER, STR_JOHAB, STR_LIGHTHOUSE, STR_COTTAGE, STR_KIND_COUNT } StrKind;
+typedef enum { STR_HOUSE = 0, STR_SHOP, STR_SERVER, STR_JOHAB, STR_LIGHTHOUSE, STR_COTTAGE, STR_SHRINE, STR_LANTERN, STR_KIND_COUNT } StrKind;
 
 typedef struct {
     uint8_t kind;           /* StrKind */
@@ -250,7 +290,16 @@ typedef enum {
     DLG_VILLAGER_TALK,   /* arg = ConsId generic chat */
     DLG_GREET_PAGE2,     /* arg = ConsId ch4 greeting page 2 */
     DLG_FEST_PAGE2,      /* arg = ConsId ch5 letter-song page 2 */
-    DLG_FINALE           /* finale script finished -> credits */
+    DLG_FINALE,          /* Ch.5 finale script finished -> credits */
+    /* ---- v1.1.0 expansion ---- */
+    DLG_CH6_MESSAGE,     /* Ch.6 golden message decoded -> ㅍ at the dock */
+    DLG_CH6_BOAT,        /* arg 0 = to island, 1 = back to village (choice) */
+    DLG_RIDDLE_OPEN,     /* arg = riddle idx (ㅈ=0, ㅂ=1) accept choice */
+    DLG_RIDDLE_Q,        /* arg = riddle idx: 3-option answer page */
+    DLG_RIDDLE_FB,       /* arg = riddle idx * 2 + correct -> feedback done */
+    DLG_SHRINE_TALK,     /* arg 0 = activate choice (Ch.8) */
+    DLG_TRUE_FINALE,     /* Ch.8 shrine memory script -> grand true ending */
+    DLG_SSANG_AWAKEN     /* ㅃ awakening script finished -> Ch.8 */
 } DlgAction;
 
 typedef enum {
@@ -263,7 +312,12 @@ typedef enum {
     ACT_SHOP_DOOR,
     ACT_SERVER_DOOR,
     ACT_LIGHTHOUSE,
-    ACT_JOHAB
+    ACT_JOHAB,
+    /* ---- v1.1.0 expansion ---- */
+    ACT_SHRINE,         /* 조합의 제단 (island) */
+    ACT_LANTERN,        /* 황금 420 shrine lantern (island) */
+    ACT_BRAZIER,        /* arg = 0..2 ancient shrine braziers */
+    ACT_BOAT            /* ㅍ's boat / dock boat icon */
 } ActKind;
 
 #define DLG_MAX_CHOICE 4
@@ -322,7 +376,7 @@ typedef struct {
     int cheer;
     uint16_t greet_mask;
     uint16_t met_mask;
-    uint8_t friendship[CONS_COUNT];
+    uint8_t friendship[CONS_TOTAL];
     uint8_t flower_state[BED_COUNT];
     int flower_timer[BED_COUNT];    /* session only: sprout -> bloom */
     int gather_mask;                /* 6 bits */
@@ -333,6 +387,14 @@ typedef struct {
     char player_name[SAVE_NAME_CAP];
     char town_name[SAVE_NAME_CAP];
     int save_loaded;
+    /* ---- v1.1.0 expansion persistent (save v2) ---- */
+    int area;                       /* 0 = 피클의 숲, 1 = 비밀 섬 */
+    int rune_mask;                  /* bits 1 riddle, 2 fish, 4 brazier rune */
+    int brazier_mask;               /* bits 0..2 shrine braziers lit */
+    int riddle_mask;                /* bits 0..1 ㅈ/ㅂ island riddles solved */
+    int fish_m4;                    /* -4어 catches */
+    int fish_shark;                 /* 황금 420 상어 catches */
+    int migrated_v1;                /* session: imported from a v1.0.0 save */
 
     /* ---- session ---- */
     int state;                      /* GameState */
@@ -385,6 +447,11 @@ typedef struct {
     int dex_sel;
     int house_sel;
     int quiz_correct;
+
+    /* expansion cutscenes (session) */
+    int boat_frames;
+    int boat_dir;                   /* 0 = village -> island, 1 = island -> village */
+    int true_end_frames;
 
     /* festival & ending */
     int festival_frames;
@@ -467,6 +534,10 @@ typedef struct {
 #define DEX_CLOSE_Y 2
 #define DEX_CLOSE_W 38
 #define DEX_CLOSE_H 14
+#define DEX_LEG_X 54
+#define DEX_LEG_Y 2
+#define DEX_LEG_W 64
+#define DEX_LEG_H 13
 
 /* house interior */
 #define HOUSE_ROOM_X 8
@@ -552,35 +623,48 @@ void dlg_btn_rect(int n, int idx, int *x, int *y, int *w, int *h);
 const char *dlg_speaker_label(const Game *g, char *buf);
 
 /* content tables */
-extern const char *const cons_glyph[CONS_COUNT];
-extern const uint8_t cons_rgb[CONS_COUNT][3];
-extern const char *const cons_name[CONS_COUNT];
-extern const char *const cons_role[CONS_COUNT];
-extern const char *const cons_fav[CONS_COUNT];
-extern const char *const cons_greet[CONS_COUNT];
+extern const char *const cons_glyph[CONS_TOTAL];
+extern const uint8_t cons_rgb[CONS_TOTAL][3];
+extern const char *const cons_name[CONS_TOTAL];
+extern const char *const cons_role[CONS_TOTAL];
+extern const char *const cons_fav[CONS_TOTAL];
+extern const char *const cons_greet[CONS_TOTAL];
 uint16_t cons_color(int c);
 extern const char *const player_color_name[PC_COUNT];
 extern const uint8_t player_color_rgb[PC_COUNT][3];
 extern const char *const furn_name[FURN_COUNT];
 extern const int furn_cost[FURN_COUNT];
 extern const char *const furn_desc[FURN_COUNT];
-extern const char *const fish_name[3];
-extern const int fish_reward[3];
+extern const char *const fish_name[FISH_KIND_COUNT];
+extern const int fish_reward[FISH_KIND_COUNT];
 extern const char *const quiz_q[3];
 extern const char *const quiz_opt[3][3];
 extern const int quiz_ans[3];
-extern const char *const chapter_titles[7];
+extern const char *const chapter_titles[CHAPTER_COUNT];
 extern const StructureDef str_defs[STR_COUNT_TOTAL];
+extern const StructureDef island_str_defs[ISLAND_STR_COUNT];
+extern const uint8_t brazier_tiles[BRAZIER_COUNT][2];
+extern const char *const island_riddle_q[ISLAND_RIDDLE_COUNT];
+extern const char *const island_riddle_opt[ISLAND_RIDDLE_COUNT][3];
+extern const int island_riddle_ans[ISLAND_RIDDLE_COUNT];
 extern const uint8_t bed_tiles[BED_COUNT][2];
 extern const uint8_t spot_tiles[GATHER_COUNT][3]; /* kind(0 wood,1 berry), tx, ty */
 
 /* map helpers */
 int  map_tile_kind(int tx, int ty);
 int  map_char(int tx, int ty);
+int  map_char_area(int area, int tx, int ty);
+int  map_char_cur(const Game *g, int tx, int ty);
+int  map_tile_kind_area(int area, int tx, int ty);
+int  map_tile_kind_cur(const Game *g, int tx, int ty);
 int  map_walkable(const Game *g, int tx, int ty);
 int  map_bed_index(int tx, int ty);
 void structure_anchor(int idx, int *ax, int *ay);
+void island_structure_anchor(int idx, int *ax, int *ay);
 void npc_pos(const Game *g, int cons, int *wx, int *wy, int *hop);
+int  npc_active(const Game *g, int cons);
+void boat_pos(const Game *g, int *wx, int *wy);
+void brazier_center(int i, int *wx, int *wy);
 int  bed_center(int i, int *wx, int *wy);
 int  spot_center(int i, int *wx, int *wy);
 
@@ -591,6 +675,7 @@ void dex_cell_rect(int idx, int *x, int *y, int *w, int *h);
 void furn_slot_rect(int idx, int *x, int *y, int *w, int *h);
 void picker_tile_rect(int idx, int *x, int *y, int *w, int *h);
 void picker_ctrl_rect(int idx, int *x, int *y, int *w, int *h);
+void dex_legend_rect(int *x, int *y, int *w, int *h);
 const char *picker_tile_label(int for_kind, int idx);
 const char *picker_ctrl_label(int idx);
 

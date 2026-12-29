@@ -60,6 +60,7 @@ static inline void pf_cat_int(char *dst, int cap, int v)
 /* top-screen scenes rendered by ui.c */
 void ui_render_title_top(const Game *g, uint16_t *fb);
 void ui_render_arrival_top(const Game *g, uint16_t *fb);
+void ui_render_true_ending_top(const Game *g, uint16_t *fb);
 
 /* rolling-log world top screen (render.c) */
 void render_world_top(const Game *g, uint16_t *fb);

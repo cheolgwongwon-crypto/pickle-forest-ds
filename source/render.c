@@ -203,14 +203,18 @@ static void mirror_sprite(const Sprite *src, Sprite *dst)
 typedef struct { int16_t wx, wy; uint8_t variant; } TreePos;
 
 static int spr_ready = 0;
-static Sprite s_critter[CONS_COUNT][2];
+static Sprite s_critter[CONS_TOTAL][2];
 static Sprite s_player[PC_COUNT][4][2];
 static Sprite s_house, s_shop, s_server, s_johab, s_lighthouse, s_cottage[6];
 static Sprite s_tree[2];
 static Sprite s_flower[3], s_sprout;
 static Sprite s_wood, s_berry, s_fish;
+/* v1.1.0 secret island sprites */
+static Sprite s_palm[2], s_ancient[2], s_shrine, s_lantern, s_brazier[2], s_boat;
 static TreePos trees[TREE_MAX];
 static int tree_n;
+static TreePos isl_trees[TREE_MAX];
+static int isl_tree_n;
 
 static uint32_t h32(uint32_t x)
 {
@@ -571,19 +575,218 @@ static void build_fish(Sprite *s)
     cv_pix(s, 8, 3, RGB8(140, 200, 255));
 }
 
+/* ---- v1.1.0: 비밀 섬 sprites ---- */
+
+static void build_palm(Sprite *s, int v)
+{
+    uint16_t trunk = RGB8(156, 114, 72), trunk_d = RGB8(116, 82, 54);
+    uint16_t leaf = RGB8(40, 172, 112), leaf2 = RGB8(92, 220, 138), leaf3 = RGB8(24, 132, 98);
+    int i;
+    for (i = 0; i < 28; i++) {
+        int y = 39 - i;
+        int x = 13 + ((i * 5) / 28) * (v ? 1 : -1) / 2 + (v ? 1 : 0);
+        cv_fill_rect(s, x, y, 4, 1, (i % 4 == 0) ? trunk_d : trunk);
+    }
+    {
+        int cx = 16 + (v ? 2 : 0), cy = 12;
+        cv_fill_ellipse(s, cx - 8, cy, 8, 3, leaf);
+        cv_fill_ellipse(s, cx + 8, cy, 8, 3, leaf);
+        cv_fill_ellipse(s, cx - 5, cy - 5, 6, 3, leaf2);
+        cv_fill_ellipse(s, cx + 5, cy - 5, 6, 3, leaf2);
+        cv_fill_ellipse(s, cx, cy + 1, 4, 7, leaf3);
+        cv_fill_circle(s, cx, cy - 1, 4, leaf2);
+        cv_fill_circle(s, cx - 3, cy + 4, 2, RGB8(124, 88, 54));
+        cv_fill_circle(s, cx + 4, cy + 4, 2, RGB8(124, 88, 54));
+        cv_pix(s, cx - 9, cy - 1, leaf3);
+        cv_pix(s, cx + 10, cy - 1, leaf3);
+    }
+}
+
+static void build_ancient(Sprite *s, int v)
+{
+    uint16_t trunk = RGB8(98, 84, 78), trunk_d = RGB8(68, 58, 56), root = RGB8(78, 66, 62);
+    uint16_t c0 = RGB8(20, 126, 116), c1 = RGB8(38, 168, 146), c2 = RGB8(86, 218, 190);
+    int i;
+    cv_fill_rect(s, 13, 22, 7, 18, trunk);
+    cv_fill_rect(s, 14, 24, 2, 14, RGB8(126, 110, 100));
+    cv_fill_rect(s, 8, 37, 6, 3, root);
+    cv_fill_rect(s, 19, 37, 6, 3, root);
+    for (i = 0; i < 4; i++) cv_fill_rect(s, 6 + i * 6, 40, 5, 2, root);
+    if (v == 0) {
+        cv_fill_circle(s, 16, 16, 13, c0);
+        cv_fill_circle(s, 9, 18, 8, c1);
+        cv_fill_circle(s, 23, 18, 8, c1);
+        cv_fill_circle(s, 16, 10, 9, c1);
+        cv_fill_circle(s, 12, 13, 5, c2);
+        cv_fill_circle(s, 21, 15, 4, c2);
+    } else {
+        cv_fill_circle(s, 16, 15, 12, c0);
+        cv_fill_circle(s, 16, 8, 9, c1);
+        cv_fill_circle(s, 8, 15, 6, c1);
+        cv_fill_circle(s, 24, 15, 6, c1);
+        cv_fill_circle(s, 13, 10, 4, c2);
+        cv_fill_circle(s, 20, 17, 3, c2);
+    }
+    cv_pix(s, 8, 12, COL_GOLD); cv_pix(s, 24, 12, COL_GOLD);
+    cv_pix(s, 16, 5, RGB8(255, 240, 170)); cv_pix(s, 14, 20, COL_GOLD);
+    cv_pix(s, 22, 22, RGB8(255, 240, 170)); cv_pix(s, 10, 24, COL_GOLD);
+    (void)trunk_d;
+}
+
+static void build_shrine(Sprite *s)
+{
+    uint16_t stone = RGB8(176, 170, 208), stone_l = RGB8(214, 210, 238), stone_d = RGB8(116, 110, 154);
+    uint16_t moss = RGB8(86, 176, 120), gold = RGB8(255, 216, 110), cyan = RGB8(130, 236, 240);
+    int y;
+    /* stepped stone platform */
+    cv_fill_rect(s, 4, 68, 52, 5, stone_d);
+    cv_fill_rect(s, 8, 63, 44, 5, stone);
+    cv_fill_rect(s, 12, 58, 36, 5, stone_l);
+    /* two great pillars */
+    cv_fill_rect(s, 7, 20, 12, 39, stone);
+    cv_fill_rect(s, 7, 20, 3, 39, stone_l);
+    cv_fill_rect(s, 16, 20, 3, 39, stone_d);
+    cv_fill_rect(s, 41, 20, 12, 39, stone);
+    cv_fill_rect(s, 41, 20, 3, 39, stone_l);
+    cv_fill_rect(s, 50, 20, 3, 39, stone_d);
+    /* pillar caps */
+    cv_fill_rect(s, 5, 17, 16, 4, stone_d);
+    cv_fill_rect(s, 39, 17, 16, 4, stone_d);
+    /* broken arch lintel */
+    cv_fill_rect(s, 5, 13, 20, 5, stone);
+    cv_fill_rect(s, 35, 13, 20, 5, stone);
+    cv_fill_rect(s, 24, 10, 12, 3, stone_l);
+    /* glowing rune seams on pillars */
+    for (y = 26; y <= 52; y += 7) {
+        cv_fill_rect(s, 11, y, 4, 2, cyan);
+        cv_fill_rect(s, 45, y, 4, 2, cyan);
+    }
+    cv_fill_rect(s, 12, 33, 2, 2, gold);
+    cv_fill_rect(s, 46, 40, 2, 2, gold);
+    /* central golden orb + halo */
+    cv_fill_circle(s, 30, 33, 11, RGB8(120, 96, 48));
+    cv_fill_circle(s, 30, 33, 9, gold);
+    cv_fill_circle(s, 30, 33, 5, RGB8(255, 248, 214));
+    cv_fill_circle(s, 30, 33, 2, COL_WHITE);
+    /* rays */
+    cv_line(s, 30, 18, 30, 22, gold);
+    cv_line(s, 15, 33, 19, 33, gold);
+    cv_line(s, 41, 33, 45, 33, gold);
+    cv_line(s, 20, 23, 23, 26, gold);
+    cv_line(s, 40, 23, 37, 26, gold);
+    cv_line(s, 20, 43, 23, 40, gold);
+    cv_line(s, 40, 43, 37, 40, gold);
+    /* three rune slots at the base */
+    cv_fill_circle(s, 21, 47, 3, stone_d);
+    cv_fill_circle(s, 30, 47, 3, stone_d);
+    cv_fill_circle(s, 39, 47, 3, stone_d);
+    cv_pix(s, 21, 47, cyan); cv_pix(s, 30, 47, gold); cv_pix(s, 39, 47, gold);
+    /* moss & vines */
+    cv_fill_rect(s, 6, 56, 4, 3, moss);
+    cv_fill_rect(s, 49, 50, 4, 4, moss);
+    cv_line(s, 19, 20, 21, 30, moss);
+    cv_line(s, 41, 22, 39, 34, moss);
+    cv_fill_rect(s, 14, 60, 3, 3, moss);
+    cv_fill_rect(s, 40, 62, 5, 2, moss);
+    /* cracks */
+    cv_line(s, 9, 38, 14, 44, stone_d);
+    cv_line(s, 47, 28, 51, 34, stone_d);
+}
+
+static void build_lantern(Sprite *s)
+{
+    uint16_t stone = RGB8(168, 160, 196), stone_d = RGB8(112, 104, 146);
+    uint16_t gold = RGB8(255, 212, 92), gold_d = RGB8(196, 142, 52), white = RGB8(255, 248, 216);
+    cv_fill_rect(s, 5, 50, 14, 5, stone_d);
+    cv_fill_rect(s, 7, 46, 10, 5, stone);
+    cv_fill_rect(s, 9, 30, 6, 17, stone);
+    cv_fill_rect(s, 9, 30, 2, 17, RGB8(206, 200, 230));
+    /* lantern box */
+    cv_round_rect(s, 4, 15, 16, 16, 2, gold_d);
+    cv_fill_rect(s, 6, 17, 12, 12, RGB8(80, 62, 40));
+    cv_fill_rect(s, 8, 19, 8, 8, gold);
+    cv_fill_rect(s, 10, 21, 4, 4, white);
+    cv_fill_rect(s, 11, 22, 2, 2, COL_WHITE);
+    /* lattice */
+    cv_fill_rect(s, 12, 17, 1, 12, RGB8(80, 62, 40));
+    cv_fill_rect(s, 6, 23, 12, 1, RGB8(80, 62, 40));
+    /* roof */
+    cv_fill_rect(s, 2, 13, 20, 3, gold);
+    cv_fill_rect(s, 7, 9, 10, 4, gold_d);
+    cv_fill_rect(s, 10, 4, 4, 5, gold);
+    cv_fill_circle(s, 12, 3, 2, white);
+    /* tassel & 420 dots */
+    cv_fill_rect(s, 11, 31, 2, 5, gold_d);
+    cv_fill_circle(s, 12, 37, 2, gold);
+    cv_pix(s, 12, 21, gold_d); /* tiny 420-like emblem */
+    cv_pix(s, 10, 24, gold_d); cv_pix(s, 14, 24, gold_d);
+}
+
+static void build_brazier(Sprite *s, int lit)
+{
+    uint16_t stone = RGB8(146, 140, 172), stone_d = RGB8(92, 86, 122);
+    cv_fill_rect(s, 3, 16, 10, 3, stone_d);
+    cv_fill_rect(s, 2, 10, 12, 6, stone);
+    cv_fill_rect(s, 4, 8, 8, 3, stone_d);
+    cv_fill_rect(s, 4, 18, 2, 2, stone_d);
+    cv_fill_rect(s, 10, 18, 2, 2, stone_d);
+    if (lit) {
+        cv_fill_circle(s, 8, 6, 4, RGB8(255, 128, 48));
+        cv_fill_circle(s, 8, 4, 3, RGB8(255, 186, 64));
+        cv_fill_circle(s, 8, 5, 2, RGB8(255, 244, 180));
+        cv_pix(s, 5, 2, RGB8(255, 200, 90));
+        cv_pix(s, 11, 1, RGB8(255, 220, 120));
+    } else {
+        cv_fill_rect(s, 5, 7, 6, 2, RGB8(66, 60, 88));
+        cv_pix(s, 7, 6, RGB8(120, 114, 150));
+    }
+}
+
+static void build_boat(Sprite *s)
+{
+    uint16_t hull = RGB8(176, 116, 68), hull_d = RGB8(118, 76, 48), trim = RGB8(238, 196, 128);
+    /* hull */
+    cv_fill_ellipse(s, 23, 20, 21, 7, hull_d);
+    cv_fill_ellipse(s, 23, 19, 19, 6, hull);
+    cv_fill_rect(s, 5, 17, 36, 2, trim);
+    cv_fill_rect(s, 4, 14, 4, 4, hull_d);
+    cv_fill_rect(s, 38, 13, 4, 5, hull_d);
+    cv_line(s, 6, 22, 40, 22, hull_d);
+    /* mast + sail with ㅍ */
+    cv_fill_rect(s, 22, 1, 2, 19, RGB8(118, 84, 56));
+    cv_round_rect(s, 11, 3, 23, 15, 3, RGB8(248, 240, 222));
+    cv_rect(s, 11, 3, 23, 15, RGB8(196, 178, 150));
+    cv_fill_rect(s, 12, 9, 21, 1, RGB8(228, 214, 190));
+    cv_jamo(s, 18, 5, CONS_PIEUP, 1, RGB8(34, 132, 86), 0);
+    /* little golden prow lantern */
+    cv_fill_circle(s, 41, 11, 3, COL_GOLD);
+    cv_fill_circle(s, 41, 11, 1, COL_WHITE);
+    cv_line(s, 41, 8, 38, 14, hull_d);
+}
+
 /* ====================================================================== */
 /*  ground tile textures                                                   */
 /* ====================================================================== */
 
 static uint16_t tile_tex[T_COUNT][16][16];
 static uint16_t water_tex[2][16][16];
+static uint16_t isl_tex[T_COUNT][16][16];
+static uint16_t sea_tex[2][16][16];
 static uint8_t kind_map[WORLD_H][WORLD_W];
+static int kind_map_area = -1;
+
+static void build_kind_map(int area)
+{
+    int x, y;
+    for (y = 0; y < WORLD_H; y++)
+        for (x = 0; x < WORLD_W; x++) kind_map[y][x] = (uint8_t)map_tile_kind_area(area, x, y);
+    kind_map_area = area;
+}
 
 static void build_textures(void)
 {
     int x, y;
-    for (y = 0; y < WORLD_H; y++)
-        for (x = 0; x < WORLD_W; x++) kind_map[y][x] = (uint8_t)map_tile_kind(x, y);
+    build_kind_map(0);
 
     for (y = 0; y < 16; y++) {
         for (x = 0; x < 16; x++) {
@@ -652,6 +855,77 @@ static void build_textures(void)
                 if ((h & 127) == 2) c1 = RGB8(126, 190, 244);
                 water_tex[0][y][x] = c0;
                 water_tex[1][y][x] = c1;
+            }
+            /* v1.1.0: sand + secret island tiles + turquoise sea */
+            {
+                uint16_t c = RGB8(238, 216, 164);
+                if ((y & 7) == 3) c = RGB8(228, 202, 148);
+                if ((y & 7) == 4 && ((x + y) & 3) == 0) c = RGB8(244, 224, 176);
+                if ((h & 63) == 4) c = RGB8(250, 236, 196);
+                if (y == 11 && x == 5) c = RGB8(255, 170, 190);
+                if (y == 2 && x == 12) c = RGB8(255, 244, 214);
+                tile_tex[T_SAND][y][x] = c;
+                isl_tex[T_SAND][y][x] = c;
+            }
+            /* island lush grass */
+            {
+                uint16_t c = RGB8(96, 198, 132);
+                if (((x + y) & 7) == 0) c = RGB8(88, 188, 124);
+                if ((h & 31) == 0) c = RGB8(120, 220, 152);
+                if ((h & 63) == 1) c = RGB8(76, 172, 114);
+                isl_tex[T_GRASS][y][x] = c;
+            }
+            /* island meadow */
+            {
+                uint16_t c = RGB8(98, 200, 136);
+                if ((h & 31) == 0) c = RGB8(128, 226, 160);
+                if (y == 3 && (x == 3 || x == 11)) c = RGB8(255, 176, 206);
+                if (y == 4 && (x == 3 || x == 11)) c = RGB8(255, 232, 140);
+                if (y == 11 && x == 7) c = RGB8(255, 255, 255);
+                if (y == 12 && x == 2) c = RGB8(190, 160, 255);
+                isl_tex[T_MEADOW][y][x] = c;
+            }
+            /* island ruin stone: lavender stone with golden seams */
+            {
+                uint16_t c = RGB8(196, 188, 224);
+                if ((y % 5) == 4) c = RGB8(150, 142, 186);
+                if (((x + ((y / 5) & 1) * 4) % 8) == 0 && (y % 5) != 4) c = RGB8(172, 164, 204);
+                if ((h & 127) == 3) c = RGB8(214, 206, 240);
+                if (y == 6 && (x == 2 || x == 12)) c = RGB8(255, 220, 120);
+                isl_tex[T_STONE][y][x] = c;
+            }
+            /* island warm sand path */
+            {
+                uint16_t c = RGB8(216, 184, 130);
+                if ((h & 31) == 0) c = RGB8(196, 164, 114);
+                if ((h & 127) == 1) c = RGB8(232, 204, 150);
+                if ((y & 7) == 0) c = RGB8(206, 174, 124);
+                isl_tex[T_DIRT][y][x] = c;
+            }
+            /* island pale wood dock */
+            {
+                uint16_t c = RGB8(204, 156, 104);
+                if ((x % 4) == 0) c = RGB8(156, 112, 74);
+                if (x == 0 || x == 15) c = RGB8(124, 88, 60);
+                if (y == 0 || y == 15) c = RGB8(176, 128, 86);
+                if ((h & 31) == 5) c = RGB8(224, 176, 124);
+                isl_tex[T_BRIDGE][y][x] = c;
+            }
+            isl_tex[T_SOIL][y][x] = RGB8(150, 114, 82);
+            /* turquoise island sea (two animation frames) */
+            {
+                uint16_t s0 = RGB8(46, 188, 200), s1 = RGB8(40, 170, 190);
+                if (y == 3 && ((x + 1) % 8) < 4) s0 = RGB8(120, 228, 232);
+                if (y == 4 && ((x + 1) % 8) < 2) s0 = RGB8(86, 212, 224);
+                if (y == 10 && ((x + 4) % 8) < 4) s0 = RGB8(104, 220, 228);
+                if ((h & 127) == 2) s0 = RGB8(152, 240, 242);
+                if (y == 1 && ((x + 5) % 8) < 3) s1 = RGB8(120, 228, 232);
+                if (y == 8 && ((x + 2) % 8) < 4) s1 = RGB8(86, 212, 224);
+                if (y == 13 && ((x + 3) % 8) < 2) s1 = RGB8(152, 240, 242);
+                if ((h & 127) == 2) s1 = RGB8(140, 234, 240);
+                sea_tex[0][y][x] = s0;
+                sea_tex[1][y][x] = s1;
+                isl_tex[T_WATER][y][x] = s0;
             }
         }
     }
@@ -876,6 +1150,8 @@ static void draw_ground(uint16_t *fb, const Game *g)
 {
     int x, y;
     int cam_x_px = g->cam_x_q8 >> 8;
+    int isl = (g->area == 1);
+    if (kind_map_area != g->area) build_kind_map(g->area);
     for (y = 0; y < VIEW_H; y++) {
         int cq = curve_q[y];
         int row_off = y * VIEW_W;
@@ -894,12 +1170,21 @@ static void draw_ground(uint16_t *fb, const Game *g)
             ty = row_wy_q8[yy] >> 12;
             if ((unsigned)tx < WORLD_W && (unsigned)ty < WORLD_H) {
                 uint8_t kind = kind_map[ty][tx];
-                if (kind == T_WATER) {
+                if (isl) {
+                    if (kind == T_WATER) {
+                        int v = ((g->frames >> 4) + tx + ty) & 1;
+                        c = sea_tex[v][(row_wy_q8[yy] >> 8) & 15][wx & 15];
+                    } else {
+                        c = isl_tex[kind][(row_wy_q8[yy] >> 8) & 15][wx & 15];
+                    }
+                } else if (kind == T_WATER) {
                     int v = ((g->frames >> 4) + tx + ty) & 1;
                     c = water_tex[v][(row_wy_q8[yy] >> 8) & 15][wx & 15];
                 } else {
                     c = tile_tex[kind][(row_wy_q8[yy] >> 8) & 15][wx & 15];
                 }
+            } else if (isl) {
+                c = sea_tex[((g->frames >> 4)) & 1][(row_wy_q8[yy] >> 8) & 15][wx & 15];
             } else {
                 c = tile_tex[T_GRASS][(row_wy_q8[yy] >> 8) & 15][wx & 15];
             }
@@ -1062,6 +1347,22 @@ static void gen_world_trees(void)
     }
 }
 
+static void gen_island_trees(void)
+{
+    int x, y;
+    isl_tree_n = 0;
+    for (y = 0; y < WORLD_H && isl_tree_n < TREE_MAX; y++)
+        for (x = 0; x < WORLD_W && isl_tree_n < TREE_MAX; x++) {
+            if (map_char_area(1, x, y) == 'T') {
+                isl_trees[isl_tree_n].wx = (int16_t)(x * 16 + 8);
+                isl_trees[isl_tree_n].wy = (int16_t)(y * 16 + 13);
+                /* beach-edge palms, interior ancient luminous trees */
+                isl_trees[isl_tree_n].variant = (uint8_t)((x < 7 || x > 16 || y >= 12) ? 0 : 1);
+                isl_tree_n++;
+            }
+        }
+}
+
 static void add_item(const Game *g, const Sprite *spr, int wx, int wy, int sway, int shadow_w, int bob, int flip)
 {
     int sx, by, sc, z;
@@ -1120,99 +1421,181 @@ static void draw_glows(uint16_t *fb, const Game *g, int phase)
     int i;
     uint16_t warm = RGB8(255, 232, 150);
     uint16_t warm2 = RGB8(255, 206, 110);
-    if (phase == TIME_DAY) return;
-    for (i = 0; i < STR_COUNT_TOTAL; i++) {
-        const StructureDef *d = &str_defs[i];
-        int wx = ((int)d->tx * 2 + (int)d->tw) * 8;
-        int wy = ((int)d->ty + (int)d->th) * 16 - 2;
-        int sx, by, sc, z;
-        z = rl_project(g, wx, wy, &sx, &by, &sc);
-        if (z <= 0) continue;
-        if (d->kind == STR_HOUSE) {
-            int gx[2] = { -10, 9 }, gy = -15;
-            int k;
-            for (k = 0; k < 2; k++) {
-                int px = sx + ((gx[k] * sc) >> 8);
-                int py = by + ((gy * sc) >> 8);
-                int w = (5 * sc) >> 8, h = (5 * sc) >> 8;
-                if (w < 2) w = 2;
-                if (h < 2) h = 2;
-                gfx_fill_rect(fb, px, py, w, h, warm);
-                gfx_pixel_mix(fb, px, py, warm2, 8);
-            }
-        } else if (d->kind == STR_SHOP) {
-            int gx[2] = { -12, 8 }, gy = -15;
-            int k;
-            for (k = 0; k < 2; k++) {
-                int px = sx + ((gx[k] * sc) >> 8);
-                int py = by + ((gy * sc) >> 8);
-                int w = (8 * sc) >> 8, h = (6 * sc) >> 8;
-                if (w < 3) w = 3;
-                if (h < 2) h = 2;
-                gfx_fill_rect(fb, px, py, w, h, warm);
-            }
-        } else if (d->kind == STR_SERVER) {
-            int k;
-            for (k = 0; k < 2; k++) {
-                int px = sx + (((k ? 4 : -18) * sc) >> 8);
-                int py = by + ((-22 * sc) >> 8);
-                gfx_fill_rect(fb, px, py, (3 * sc) >> 8, (2 * sc) >> 8, RGB8(120, 230, 150));
-            }
-        } else if (d->kind == STR_COTTAGE) {
-            int gx[2] = { -8, 6 }, gy = -13;
-            int k;
-            for (k = 0; k < 2; k++) {
-                int px = sx + ((gx[k] * sc) >> 8);
-                int py = by + ((gy * sc) >> 8);
-                int w = (4 * sc) >> 8, h = (4 * sc) >> 8;
-                if (w < 2) w = 2;
-                if (h < 2) h = 2;
-                gfx_fill_rect(fb, px, py, w, h, warm);
-            }
-        }
-    }
-    /* 420 lighthouse: lamp glow + rotating beacon beam after Ch.3 / at night */
-    if (g->flags & F_LIGHT_LIT) {
-        int wx = 192, wy = 48;
-        int sx, by, sc, z;
-        z = rl_project(g, wx, wy, &sx, &by, &sc);
-        if (z > 0) {
-            int lx = sx, ly = by - ((64 * sc) >> 8);
-            int k;
-            /* warm lamp core */
-            gfx_fill_circle(fb, lx, ly, 3 + ((g->frames >> 4) & 1), RGB8(255, 246, 180));
-            gfx_fill_circle(fb, lx, ly, 2, COL_WHITE);
-            /* rotating beam: 2 wedges sweeping left/right */
-            {
-                int ang = (g->frames * 3) & 255;       /* 0..255 angle */
-                int dir = ang < 128 ? 1 : -1;
-                int span = (ang & 127) * 2;            /* 0..254 -> sweep */
-                int lean = 56 - (span * 56) / 254;     /* vertical spread */
-                for (k = -2; k <= 2; k++) {
-                    int tx = lx + dir * (70 + k * 9);
-                    int ty = ly - lean + k * 6;
-                    gfx_line(fb, lx, ly, tx, ty, RGB8(255, 238, 160));
+    if (phase == TIME_DAY && g->area == 0) return;
+
+    if (g->area == 0) {
+        for (i = 0; i < STR_COUNT_TOTAL; i++) {
+            const StructureDef *d = &str_defs[i];
+            int wx = ((int)d->tx * 2 + (int)d->tw) * 8;
+            int wy = ((int)d->ty + (int)d->th) * 16 - 2;
+            int sx, by, sc, z;
+            z = rl_project(g, wx, wy, &sx, &by, &sc);
+            if (z <= 0) continue;
+            if (d->kind == STR_HOUSE) {
+                int gx[2] = { -10, 9 }, gy = -15;
+                int k;
+                for (k = 0; k < 2; k++) {
+                    int px = sx + ((gx[k] * sc) >> 8);
+                    int py = by + ((gy * sc) >> 8);
+                    int w = (5 * sc) >> 8, h = (5 * sc) >> 8;
+                    if (w < 2) w = 2;
+                    if (h < 2) h = 2;
+                    gfx_fill_rect(fb, px, py, w, h, warm);
+                    gfx_pixel_mix(fb, px, py, warm2, 8);
                 }
-                /* soft glow halo */
-                gfx_pixel_mix(fb, lx + dir * 15, ly - lean / 4, RGB8(255, 240, 170), 8);
+            } else if (d->kind == STR_SHOP) {
+                int gx[2] = { -12, 8 }, gy = -15;
+                int k;
+                for (k = 0; k < 2; k++) {
+                    int px = sx + ((gx[k] * sc) >> 8);
+                    int py = by + ((gy * sc) >> 8);
+                    int w = (8 * sc) >> 8, h = (6 * sc) >> 8;
+                    if (w < 3) w = 3;
+                    if (h < 2) h = 2;
+                    gfx_fill_rect(fb, px, py, w, h, warm);
+                }
+            } else if (d->kind == STR_SERVER) {
+                int k;
+                for (k = 0; k < 2; k++) {
+                    int px = sx + (((k ? 4 : -18) * sc) >> 8);
+                    int py = by + ((-22 * sc) >> 8);
+                    gfx_fill_rect(fb, px, py, (3 * sc) >> 8, (2 * sc) >> 8, RGB8(120, 230, 150));
+                }
+            } else if (d->kind == STR_COTTAGE) {
+                int gx[2] = { -8, 6 }, gy = -13;
+                int k;
+                for (k = 0; k < 2; k++) {
+                    int px = sx + ((gx[k] * sc) >> 8);
+                    int py = by + ((gy * sc) >> 8);
+                    int w = (4 * sc) >> 8, h = (4 * sc) >> 8;
+                    if (w < 2) w = 2;
+                    if (h < 2) h = 2;
+                    gfx_fill_rect(fb, px, py, w, h, warm);
+                }
             }
         }
-        /* golden 420 sparkle ring while the easter egg glow is active */
-        if (g->flags & F_GOLD_GLOW) {
+        /* 420 lighthouse: lamp glow + rotating beacon beam after Ch.3 / at night */
+        if (g->flags & F_LIGHT_LIT) {
+            int wx = 192, wy = 48;
+            int sx, by, sc, z;
+            z = rl_project(g, wx, wy, &sx, &by, &sc);
+            if (z > 0) {
+                int lx = sx, ly = by - ((64 * sc) >> 8);
+                int k;
+                gfx_fill_circle(fb, lx, ly, 3 + ((g->frames >> 4) & 1), RGB8(255, 246, 180));
+                gfx_fill_circle(fb, lx, ly, 2, COL_WHITE);
+                {
+                    int ang = (g->frames * 3) & 255;
+                    int dir = ang < 128 ? 1 : -1;
+                    int span = (ang & 127) * 2;
+                    int lean = 56 - (span * 56) / 254;
+                    for (k = -2; k <= 2; k++) {
+                        int tx = lx + dir * (70 + k * 9);
+                        int ty = ly - lean + k * 6;
+                        gfx_line(fb, lx, ly, tx, ty, RGB8(255, 238, 160));
+                    }
+                    gfx_pixel_mix(fb, lx + dir * 15, ly - lean / 4, RGB8(255, 240, 170), 8);
+                }
+            }
+            if (g->flags & F_GOLD_GLOW) {
+                int k;
+                for (k = 0; k < 8; k++) {
+                    int a = (g->frames * 4 + k * 32) & 255;
+                    int gx = 192 + ((int)(kCos8[a >> 5]) * 26) / 4096;
+                    int gy = 44 + ((int)(kSin8[a >> 5]) * 14) / 4096;
+                    int psx, pby, psc;
+                    if (rl_project(g, gx, gy, &psx, &pby, &psc) > 0)
+                        gfx_star4(fb, psx, pby - 34 - (k & 3) * 2, 2, COL_GOLD);
+                }
+            }
+        }
+        return;
+    }
+
+    /* ---------------- secret island glows ---------------- */
+    {
+        int sx, by, sc, z, ax, ay, pulse = (g->frames >> 3) & 3;
+        /* 조합의 제단 (shrine): golden orb halo + three rune lights */
+        island_structure_anchor(0, &ax, &ay);
+        z = rl_project(g, ax, (5 * 16) - 2, &sx, &by, &sc);
+        if (z > 0) {
+            int dh = (74 * sc) >> 8;
+            int ly = by - dh + ((33 * sc) >> 8);
             int k;
-            for (k = 0; k < 8; k++) {
-                int a = (g->frames * 4 + k * 32) & 255;
-                /* small circle of gold stars around the lamp on screen */
-                int gx = 192 + ((int)(kCos8[a >> 5]) * 26) / 4096;
-                int gy = 44 + ((int)(kSin8[a >> 5]) * 14) / 4096;
-                int psx, pby, psc;
-                if (rl_project(g, gx, gy, &psx, &pby, &psc) > 0)
-                    gfx_star4(fb, psx, pby - 34 - (k & 3) * 2, 2, COL_GOLD);
+            gfx_circle(fb, sx, ly, 14 + pulse, RGB8(255, 232, 150));
+            gfx_circle(fb, sx, ly, 18 + pulse, RGB8(210, 170, 80));
+            for (k = 0; k < 6; k++) {
+                int a = (g->frames * 2 + k * 43) & 255;
+                int ox = sx + ((int)(kCos8[a >> 5]) * (22 + pulse)) / 4096;
+                int oy = ly + ((int)(kSin8[a >> 5]) * (14 + pulse)) / 4096;
+                gfx_star4(fb, ox, oy, (k & 1) ? 2 : 1, (k & 1) ? COL_GOLD : RGB8(255, 250, 220));
+            }
+            /* three rune slots light up as runes are gathered */
+            for (k = 0; k < 3; k++) {
+                int rx = sx + (k - 1) * ((8 * sc) >> 8) - ((2 * sc) >> 8);
+                int ry = by - ((18 * sc) >> 8);
+                int have = (g->rune_mask & (1 << k)) != 0;
+                uint16_t rc = have ? ((k == 1) ? RGB8(120, 230, 255) : COL_GOLD) : RGB8(96, 90, 130);
+                gfx_star4(fb, rx, ry, have ? 3 : 2, rc);
+            }
+        }
+        /* 황금 420 shrine lantern */
+        island_structure_anchor(1, &ax, &ay);
+        z = rl_project(g, ax, (7 * 16) - 2, &sx, &by, &sc);
+        if (z > 0) {
+            int dh = (56 * sc) >> 8;
+            int ly = by - dh + ((23 * sc) >> 8);
+            int lit = (g->flags & F_ISLAND_LANTERN) != 0;
+            int dormant = !(g->flags & F_ISLAND_FREE);
+            if (lit || dormant) {
+                int k, rr = lit ? 15 + pulse : 6;
+                gfx_circle(fb, sx, ly, rr, lit ? RGB8(255, 224, 110) : RGB8(180, 150, 90));
+                if (lit) {
+                    gfx_circle(fb, sx, ly, rr + 5, RGB8(200, 160, 70));
+                    for (k = 0; k < 8; k++) {
+                        int a = (g->frames * 3 + k * 32) & 255;
+                        int ox = sx + ((int)(kCos8[a >> 5]) * (rr + 8)) / 4096;
+                        int oy = ly + ((int)(kSin8[a >> 5]) * (rr + 8)) / 4096;
+                        gfx_star4(fb, ox, oy, 2, (k & 1) ? COL_GOLD : COL_WHITE);
+                    }
+                    for (k = 0; k < 6; k++) {
+                        int a = (g->frames * 2 + k * 43 + 20) & 255;
+                        int ox = sx + ((int)(kCos8[a >> 5]) * (26 + (k & 3) * 4)) / 4096;
+                        int oy = ly + ((int)(kSin8[a >> 5]) * (24 + (k & 3) * 3)) / 4096;
+                        gfx_star4(fb, ox, oy, 1 + (k & 1), RGB8(255, 240, 170));
+                    }
+                }
+            }
+        }
+        /* lit brazier flames */
+        for (i = 0; i < BRAZIER_COUNT; i++) {
+            int bx, byy, fx, fy;
+            if (!(g->brazier_mask & (1 << i))) continue;
+            brazier_center(i, &bx, &byy);
+            z = rl_project(g, bx, byy, &sx, &by, &sc);
+            if (z <= 0) continue;
+            fy = by - ((20 * sc) >> 8);
+            fx = sx + (((g->frames / 4 + i * 3) & 1) ? 1 : -1);
+            gfx_fill_circle(fb, fx, fy, 2, RGB8(255, 170, 60));
+            gfx_star4(fb, fx, fy - 1, 3, RGB8(255, 224, 120));
+            gfx_pixel_mix(fb, fx, fy - 4, RGB8(255, 236, 160), 10);
+        }
+        /* awakened ㅃ golden aura */
+        if (g->flags & F_SSANG_AWAKENED) {
+            int wx, wy, hop, k;
+            npc_pos(g, CONS_SSANG, &wx, &wy, &hop);
+            z = rl_project(g, wx, wy, &sx, &by, &sc);
+            if (z > 0) {
+                for (k = 0; k < 4; k++) {
+                    int a = (g->frames * 2 + k * 64) & 255;
+                    int ox = sx + ((int)(kCos8[a >> 5]) * 16) / 4096;
+                    int oy = by - ((26 * sc) >> 8) + ((int)(kSin8[a >> 5]) * 8) / 4096;
+                    gfx_star4(fb, ox, oy, 1 + (k & 1), COL_GOLD);
+                }
             }
         }
     }
 }
-
 
 static void draw_fireflies(uint16_t *fb, const Game *g, int phase)
 {
@@ -1276,10 +1659,13 @@ static void render_top_overlays(uint16_t *fb, const Game *g, int phase)
 {
     char buf[96];
     int w;
-    /* left pill: town name + time */
-    pf_copy(buf, sizeof(buf), g->town_name);
+    /* left pill: town name (or 비밀 섬) + time */
+    if (g->area == 1) pf_copy(buf, sizeof(buf), "비밀 섬");
+    else pf_copy(buf, sizeof(buf), g->town_name);
     pf_cat(buf, sizeof(buf), " · ");
-    pf_cat(buf, sizeof(buf), (g->chapter == 5) ? "별빛 축제" : time_name(phase));
+    if (g->area == 0 && g->chapter == 5) pf_cat(buf, sizeof(buf), "별빛 축제");
+    else if (g->area == 1 && (g->flags & F_ISLAND_LANTERN)) pf_cat(buf, sizeof(buf), "황금 420 등불");
+    else pf_cat(buf, sizeof(buf), time_name(phase));
     w = gfx_text_width(buf, 1) + 16;
     pf_pill(fb, 4, 4, w, 16, RGB8(20, 30, 54), COL_BORDER);
     gfx_text(fb, 12, 8, buf, COL_TEXT, 1);
@@ -1359,8 +1745,9 @@ void render_world_top(const Game *g, uint16_t *fb)
 {
     int phase = day_phase(g->day_time);
     int i;
+    int isl = (g->area == 1);
     if (!spr_ready) return;
-    if (g->chapter == 5) phase = TIME_NIGHT;
+    if (!isl && g->chapter == 5) phase = TIME_NIGHT;
 
     draw_sky(fb, g, phase);
     rl_build_rows(g->py);
@@ -1369,51 +1756,83 @@ void render_world_top(const Game *g, uint16_t *fb)
 
     item_n = 0;
 
-    /* structures */
-    for (i = 0; i < STR_COUNT_TOTAL; i++) {
-        const StructureDef *d = &str_defs[i];
-        const Sprite *spr = 0;
-        int sh = 14;
-        int wx = ((int)d->tx * 2 + (int)d->tw) * 8;
-        int wy = ((int)d->ty + (int)d->th) * 16 - 2;
-        switch (d->kind) {
-            case STR_HOUSE: spr = &s_house; sh = 16; break;
-            case STR_SHOP: spr = &s_shop; sh = 18; break;
-            case STR_SERVER: spr = &s_server; sh = 22; break;
-            case STR_JOHAB: spr = &s_johab; sh = 20; break;
-            case STR_LIGHTHOUSE: spr = &s_lighthouse; sh = 12; break;
-            case STR_COTTAGE: spr = &s_cottage[i >= 5 ? (i - 5) % 6 : 0]; sh = 13; break;
-            default: break;
+    if (!isl) {
+        /* village structures */
+        for (i = 0; i < STR_COUNT_TOTAL; i++) {
+            const StructureDef *d = &str_defs[i];
+            const Sprite *spr = 0;
+            int sh = 14;
+            int wx = ((int)d->tx * 2 + (int)d->tw) * 8;
+            int wy = ((int)d->ty + (int)d->th) * 16 - 2;
+            switch (d->kind) {
+                case STR_HOUSE: spr = &s_house; sh = 16; break;
+                case STR_SHOP: spr = &s_shop; sh = 18; break;
+                case STR_SERVER: spr = &s_server; sh = 22; break;
+                case STR_JOHAB: spr = &s_johab; sh = 20; break;
+                case STR_LIGHTHOUSE: spr = &s_lighthouse; sh = 12; break;
+                case STR_COTTAGE: spr = &s_cottage[i >= 5 ? (i - 5) % 6 : 0]; sh = 13; break;
+                default: break;
+            }
+            add_item(g, spr, wx, wy, 0, sh, 0, 0);
         }
-        add_item(g, spr, wx, wy, 0, sh, 0, 0);
+        /* village trees (near camera) + outer forest ring */
+        for (i = 0; i < tree_n; i++)
+            add_item(g, &s_tree[trees[i].variant & 1], trees[i].wx, trees[i].wy, 1, 9, 0, 0);
+        /* gather spots */
+        for (i = 0; i < GATHER_COUNT; i++) {
+            int sx, sy;
+            if (g->gather_mask & (1 << i)) continue;
+            spot_center(i, &sx, &sy);
+            add_item(g, spot_tiles[i][0] == 0 ? &s_wood : &s_berry, sx, sy, 0, 6, 0, 0);
+        }
+        /* flowers */
+        for (i = 0; i < BED_COUNT; i++) {
+            int bx, by;
+            if (g->flower_state[i] == 0) continue;
+            bed_center(i, &bx, &by);
+            add_item(g, g->flower_state[i] == 2 ? &s_flower[i % 3] : &s_sprout, bx, by - 2, 1, 5, 0, 0);
+        }
+    } else {
+        /* ---- secret island structures ---- */
+        for (i = 0; i < ISLAND_STR_COUNT; i++) {
+            const StructureDef *d = &island_str_defs[i];
+            int ax, ay;
+            island_structure_anchor(i, &ax, &ay);
+            {
+                int wy = ((int)d->ty + (int)d->th) * 16 - 2;
+                if (d->kind == STR_SHRINE) add_item(g, &s_shrine, ax, wy, 0, 22, 0, 0);
+                else if (d->kind == STR_LANTERN) add_item(g, &s_lantern, ax, wy, 0, 12, 0, 0);
+            }
+        }
+        /* three ancient braziers */
+        for (i = 0; i < BRAZIER_COUNT; i++) {
+            int bx, by;
+            brazier_center(i, &bx, &by);
+            add_item(g, &s_brazier[(g->brazier_mask & (1 << i)) ? 1 : 0], bx, by + 2, 0, 5, 0, 0);
+        }
+        /* island palms & ancient trees */
+        for (i = 0; i < isl_tree_n; i++) {
+            const Sprite *spr = isl_trees[i].variant ? &s_ancient[isl_trees[i].variant & 1] : &s_palm[isl_trees[i].variant & 1];
+            add_item(g, spr, isl_trees[i].wx, isl_trees[i].wy, 1, 10, 0, 0);
+        }
     }
-    /* trees (only those near the camera) */
-    for (i = 0; i < tree_n; i++) {
-        add_item(g, &s_tree[trees[i].variant & 1], trees[i].wx, trees[i].wy, 1, 9, 0, 0);
-    }
-    /* gather spots */
-    for (i = 0; i < GATHER_COUNT; i++) {
-        int sx, sy;
-        if (g->gather_mask & (1 << i)) continue;
-        spot_center(i, &sx, &sy);
-        add_item(g, spot_tiles[i][0] == 0 ? &s_wood : &s_berry, sx, sy, 0, 6, 0, 0);
-    }
-    /* flowers */
-    for (i = 0; i < BED_COUNT; i++) {
-        int bx, by;
-        if (g->flower_state[i] == 0) continue;
-        bed_center(i, &bx, &by);
-        add_item(g, g->flower_state[i] == 2 ? &s_flower[i % 3] : &s_sprout, bx, by - 2, 1, 5, 0, 0);
-    }
-    /* the 14 Pickle villagers */
-    for (i = 0; i < CONS_COUNT; i++) {
+
+    /* the Pickles (14 villagers + awakened ㅃ on the island) */
+    for (i = 0; i < CONS_TOTAL; i++) {
         int wx, wy, hop, blink, bob;
+        if (!npc_active(g, i)) continue;
         npc_pos(g, i, &wx, &wy, &hop);
         blink = ((g->frames + i * 23) % 170) < 7;
         bob = hop;
         if (g->dlg.active && g->dlg.speaker == i) bob += ((g->frames / 5) & 1) ? 3 : 0;
-        if (g->chapter == 5) bob = ((g->frames / 6 + i * 3) & 1) * 2;
+        if (!isl && g->chapter == 5 && i < CONS_COUNT) bob = ((g->frames / 6 + i * 3) & 1) * 2;
         add_item(g, &s_critter[i][blink ? 1 : 0], wx, wy, 0, 9, bob, 0);
+    }
+    /* sleeping ㅃ beside the altar before awakening */
+    if (isl && !(g->flags & F_SSANG_AWAKENED)) {
+        int wx, wy, hop;
+        npc_pos(g, CONS_SSANG, &wx, &wy, &hop);
+        add_item(g, &s_critter[CONS_SSANG][1], wx, wy, 0, 9, 0, 0);
     }
     /* player */
     {
@@ -1422,8 +1841,14 @@ void render_world_top(const Game *g, uint16_t *fb)
         else bob = ((g->frames / 26) & 1);
         add_item(g, &s_player[g->player_color][g->pdir & 3][g->pwalk & 1], g->px, g->py, 0, 9, bob, 0);
     }
-    /* pond fish silhouettes (swimming -2어 shadow) */
-    {
+    /* moored boat (village pond from Ch.6; always at the island dock) */
+    if (isl || g->chapter >= 6) {
+        int bx, by;
+        boat_pos(g, &bx, &by);
+        add_item(g, &s_boat, bx, by, 0, 12, (g->frames / 12) & 1, 0);
+    }
+    /* pond fish silhouettes (village only) */
+    if (!isl) {
         int t, wxa, wxb;
         t = (g->frames + 20) % 180;
         if (t > 90) t = 180 - t;
@@ -1477,7 +1902,7 @@ void render_ensure_init(void)
     int c, ci, d, f, i;
     if (spr_ready) return;
     spr_used = 0;
-    for (c = 0; c < CONS_COUNT; c++) {
+    for (c = 0; c < CONS_TOTAL; c++) {
         s_critter[c][0] = spr_make(24, 26);
         s_critter[c][1] = spr_make(24, 26);
         build_critter(&s_critter[c][0], c, 0);
@@ -1528,11 +1953,205 @@ void render_ensure_init(void)
     build_gather(&s_berry, 1);
     s_fish = spr_make(12, 6);
     build_fish(&s_fish);
+    /* v1.1.0 secret island sprite set */
+    for (i = 0; i < 2; i++) {
+        s_palm[i] = spr_make(30, 42);
+        build_palm(&s_palm[i], i);
+        s_ancient[i] = spr_make(32, 44);
+        build_ancient(&s_ancient[i], i);
+        s_brazier[i] = spr_make(16, 20);
+        build_brazier(&s_brazier[i], i);
+    }
+    s_shrine = spr_make(60, 76);
+    build_shrine(&s_shrine);
+    s_lantern = spr_make(24, 58);
+    build_lantern(&s_lantern);
+    s_boat = spr_make(48, 30);
+    build_boat(&s_boat);
 
     build_textures();
     build_rl_lut();
     gen_world_trees();
+    gen_island_trees();
     spr_ready = 1;
+}
+
+/* ====================================================================== */
+/*  v1.1.0 boat voyage cutscene top screen (rolling-log moonlit waves)     */
+/* ====================================================================== */
+
+static void render_boat_top(const Game *g, uint16_t *fb)
+{
+    int t = g->boat_frames;
+    int q = (t * 100) / BOAT_CUTSCENE_FRAMES;
+    int x, y, i;
+    if (q > 100) q = 100;
+
+    /* moonlit night sky */
+    for (y = 0; y < VIEW_H; y++) {
+        uint16_t c;
+        if (y < 80) c = gfx_mix(RGB8(6, 10, 38), RGB8(20, 28, 78), (y * 16) / 80);
+        else if (y < 120) c = gfx_mix(RGB8(20, 28, 78), RGB8(54, 58, 120), ((y - 80) * 16) / 40);
+        else c = RGB8(20, 28, 78);
+        gfx_hline(fb, 0, VIEW_W - 1, y, c);
+    }
+    /* stars */
+    for (i = 0; i < 90; i++) {
+        uint32_t h = h32((uint32_t)(i * 977 + 41));
+        int sx = (int)(h % VIEW_W);
+        int sy = (int)((h >> 9) % 110);
+        int tw = (int)((g->frames / 6 + i * 5) % 16);
+        uint16_t col = (tw < 8) ? RGB8(240, 244, 255) : RGB8(140, 160, 220);
+        if (i % 7 == 0) gfx_star4(fb, sx, sy, 2, col);
+        else gfx_pixel(fb, sx, sy, col);
+    }
+    /* big moon */
+    {
+        int mx = 196, my = 40;
+        gfx_fill_circle(fb, mx, my, 24, RGB8(80, 84, 140));
+        gfx_fill_circle(fb, mx, my, 20, RGB8(250, 246, 214));
+        gfx_fill_circle(fb, mx, my, 17, RGB8(255, 252, 232));
+        gfx_fill_circle(fb, mx - 6, my - 5, 4, RGB8(228, 222, 190));
+        gfx_fill_circle(fb, mx + 6, my + 6, 3, RGB8(228, 222, 190));
+        gfx_fill_circle(fb, mx + 3, my - 9, 2, RGB8(232, 226, 194));
+    }
+    /* soft night clouds */
+    for (i = 0; i < 4; i++) {
+        int cx = (int)(((int64_t)(i * 83 + g->frames / 7) % (VIEW_W + 80)) - 40);
+        int cy = 22 + i * 16;
+        uint16_t cc = RGB8(40, 50, 96), cd = RGB8(30, 40, 82);
+        gfx_fill_circle(fb, cx, cy + 4, 8, cd);
+        gfx_fill_circle(fb, cx - 10, cy + 5, 6, cd);
+        gfx_fill_circle(fb, cx + 11, cy + 5, 7, cd);
+        gfx_fill_circle(fb, cx, cy + 1, 7, cc);
+        gfx_fill_circle(fb, cx - 9, cy + 3, 5, cc);
+        gfx_fill_circle(fb, cx + 10, cy + 3, 6, cc);
+    }
+    /* rolling-log curved ocean (arch-warped turquoise wave rows) */
+    for (y = 0; y < VIEW_H; y++) {
+        int cq = curve_q[y];
+        int row_off = y * VIEW_W;
+        for (x = 0; x < VIEW_W; x++) {
+            int arch = (dx2_tab[x] * cq) >> 16;
+            int yy = y - arch;
+            if (yy < 84) continue;
+            {
+                int depth = yy - 84;
+                int v = (((g->frames >> 4) + (depth >> 3)) & 1);
+                int tx = (x + g->frames / 3 + (depth >> 2)) & 15;
+                int ty = (depth + g->frames / 4) & 15;
+                uint16_t c = sea_tex[v][ty][tx];
+                c = gfx_mix(c, RGB8(12, 30, 76), (depth > 70) ? 11 : 8);
+                if (depth < 2) c = gfx_mix(c, RGB8(210, 244, 255), 10);
+                fb[row_off + x] = c;
+            }
+        }
+    }
+    /* moon reflection on the waves */
+    for (i = 0; i < 26; i++) {
+        int ry = 100 + i * 3;
+        int rx, arch, py;
+        if (ry >= VIEW_H) break;
+        rx = 192 + (int)(h32((uint32_t)(i * 37 + 5)) % 29) - 14 + (((g->frames / 4 + i) & 1) ? 2 : -2);
+        arch = (dx2_tab[rx < 0 ? 0 : (rx > VIEW_W - 1 ? VIEW_W - 1 : rx)] * curve_q[ry]) >> 16;
+        py = ry + arch;
+        if (py >= 0 && py < VIEW_H && ((g->frames / 5 + i) % 5) < 3)
+            gfx_fill_rect(fb, rx, py, 2 + (i & 1), 1, RGB8(255, 250, 220));
+    }
+    /* 420 lighthouse shrinking behind on the left */
+    {
+        int lx = 78 - (q * 46) / 100;
+        int ly = 112 + ((dx2_tab[lx] * curve_q[112]) >> 16);
+        int scq = 340 - q * 180;   /* 1.33x -> 0.63x */
+        int lampy;
+        blit_sprite(fb, &s_lighthouse, lx, ly, scq, 0);
+        lampy = ly - ((64 * scq) >> 8);
+        gfx_fill_circle(fb, lx, lampy, 2, RGB8(255, 244, 180));
+        gfx_line(fb, lx, lampy, lx + 36, lampy - 10, RGB8(255, 236, 150));
+        gfx_line(fb, lx, lampy, lx + 34, lampy + 8, RGB8(255, 226, 130));
+    }
+    /* secret island growing ahead on the right */
+    {
+        int icx = 172 + (q * 26) / 100;
+        int iby = 108 + ((dx2_tab[icx] * curve_q[108]) >> 16);
+        int wdt = 22 + (q * 72) / 100;
+        int hgt = 6 + (q * 16) / 100;
+        int k;
+        gfx_fill_ellipse(fb, icx, iby, wdt, hgt, RGB8(242, 220, 170));
+        gfx_fill_ellipse(fb, icx, iby - 2, (wdt * 2) / 3, (hgt * 2) / 3, RGB8(36, 142, 110));
+        for (k = 0; k < 3; k++) {
+            int px = icx - wdt / 2 + (k * wdt) / 3 + wdt / 8;
+            int ph = (hgt * 3) / 2 + 5 + k * 2;
+            gfx_line(fb, px, iby - 1, px + (k == 1 ? 2 : -2), iby - ph, RGB8(40, 62, 54));
+            gfx_fill_circle(fb, px - 4, iby - ph, 4, RGB8(28, 128, 104));
+            gfx_fill_circle(fb, px + 5, iby - ph, 4, RGB8(34, 148, 116));
+            gfx_fill_circle(fb, px, iby - ph - 3, 4, RGB8(52, 176, 134));
+        }
+        {
+            int sx = icx;
+            int sh = hgt + 12 + (q * 12) / 100;
+            gfx_fill_rect(fb, sx - 6, iby - sh + 4, 12, sh - 4, RGB8(170, 162, 206));
+            gfx_fill_rect(fb, sx - 2, iby - sh - 3, 4, 8, RGB8(214, 206, 238));
+            gfx_fill_circle(fb, sx, iby - sh + 8, 3 + ((g->frames >> 4) & 1), COL_GOLD);
+            gfx_fill_circle(fb, sx, iby - sh + 8, 2, RGB8(255, 250, 220));
+            for (k = 0; k < 4; k++) {
+                int a = (g->frames * 3 + k * 64) & 255;
+                gfx_star4(fb, sx + ((int)(kCos8[a >> 5]) * (10 + (q / 12))) / 4096,
+                          iby - sh + 8 + ((int)(kSin8[a >> 5]) * 8) / 4096, 2, COL_GOLD);
+            }
+        }
+        gfx_fill_circle(fb, icx - wdt / 2 + 4, iby - 7, 2, COL_GOLD);
+    }
+    /* the little boat with ㅍ 피읖이 & the player */
+    {
+        static const int8_t bobt[16] = { 0, 1, 2, 1, 0, -1, -2, -1, 0, 1, 2, 1, 0, -1, -2, -1 };
+        int bob = bobt[(g->frames >> 2) & 15];
+        int bx = 128, by = 162 + bob;
+        for (i = 0; i < 7; i++) {
+            int wx = bx - 58 - i * 9 - ((g->frames / 3 + i * 5) % 8);
+            int wy = by + 4 + ((i & 1) ? 2 : -1);
+            if (wx > 2 && ((g->frames / 4 + i) & 1)) gfx_fill_rect(fb, wx, wy, 5 - (i / 3), 1, RGB8(220, 248, 255));
+            if (wx > 4 && (i % 2) == 0) gfx_star4(fb, wx, wy - 3, 1, RGB8(255, 250, 210));
+        }
+        for (i = 0; i < 5; i++) {
+            int wx = bx + 34 + i * 6;
+            int wy = by + 3 + ((i & 1) ? 2 : 0);
+            if ((g->frames / 3 + i) & 1) gfx_fill_rect(fb, wx, wy, 3, 1, RGB8(220, 248, 255));
+        }
+        blit_sprite(fb, &s_boat, bx, by + 8, 512, 0);
+        {
+            int blink = ((g->frames + 11) % 150) < 7 ? 1 : 0;
+            blit_sprite(fb, &s_critter[CONS_PIEUP][blink], bx - 14, by - 6, 300, 0);
+        }
+        {
+            int px = bx + 16, py = by - 12;
+            uint16_t hat = RGB8(player_color_rgb[g->player_color][0], player_color_rgb[g->player_color][1], player_color_rgb[g->player_color][2]);
+            gfx_fill_ellipse(fb, px, py - 4, 8, 4, hat);
+            gfx_fill_rect(fb, px - 7, py - 2, 14, 2, gfx_shade(hat, 11, 16));
+            gfx_fill_circle(fb, px, py + 3, 6, RGB8(255, 222, 184));
+            gfx_fill_rect(fb, px - 3, py + 2, 2, 2, RGB8(54, 42, 54));
+            gfx_fill_rect(fb, px + 2, py + 2, 2, 2, RGB8(54, 42, 54));
+            gfx_fill_rect(fb, px - 1, py + 6, 3, 1, RGB8(54, 42, 54));
+        }
+        gfx_star4(fb, bx + 40, by - 2, 2 + ((g->frames >> 3) & 1), RGB8(255, 250, 220));
+        gfx_star4(fb, bx - 34, by + 6, 2, RGB8(180, 240, 255));
+    }
+    /* top pill + progress dots + skip hint */
+    {
+        const char *txt = g->boat_dir ? "달빛 항해 · 피클의 숲으로" : "달빛 항해 · 비밀 섬으로";
+        int w = gfx_text_width(txt, 1) + 20;
+        int px = (VIEW_W - w) / 2;
+        pf_pill(fb, px, 6, w, 16, RGB8(16, 24, 48), COL_GOLD);
+        gfx_text(fb, px + 10, 10, txt, COL_TEXT, 1);
+    }
+    {
+        int k, dots = 10;
+        for (k = 0; k < dots; k++) {
+            int dx = 120 - (dots * 7) / 2 + k * 7;
+            gfx_fill_circle(fb, dx, 182, 2, k < (q * dots) / 100 ? COL_GOLD : RGB8(70, 90, 130));
+        }
+        gfx_text_right(fb, VIEW_W - 6, 178, "A: 건너뛰기", COL_DIM, 1);
+    }
 }
 
 /* defined in ui.c */
@@ -1541,5 +2160,7 @@ void game_render_top(const Game *g, uint16_t *fb)
     render_ensure_init();
     if (g->state == ST_TITLE) { ui_render_title_top(g, fb); return; }
     if (g->state == ST_ARRIVAL) { ui_render_arrival_top(g, fb); return; }
+    if (g->bot_mode == BOT_BOAT) { render_boat_top(g, fb); return; }
+    if (g->bot_mode == BOT_TRUE_ENDING) { ui_render_true_ending_top(g, fb); return; }
     render_world_top(g, fb);
 }

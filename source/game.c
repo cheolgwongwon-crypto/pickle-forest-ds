@@ -1,5 +1,5 @@
 /*
- * game.c - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.0.0
+ * game.c - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.0
  * Pure C99 game core: world map, story, dialogue scripts, fishing, house
  * decorating, dex, save file and TREVOR PET read-only link.
  * No libnds dependency: the exact same code runs in the NDS ROM and in the
@@ -185,12 +185,12 @@ int game_text_wrap(const char *s, int maxw, char lines[][72], int max_lines)
 /*  content tables                                                         */
 /* ====================================================================== */
 
-const char *const cons_glyph[CONS_COUNT] = {
+const char *const cons_glyph[CONS_TOTAL] = {
     "ㄱ", "ㄴ", "ㄷ", "ㄹ", "ㅁ", "ㅂ", "ㅅ",
-    "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"
+    "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ", "ㅃ"
 };
 
-const uint8_t cons_rgb[CONS_COUNT][3] = {
+const uint8_t cons_rgb[CONS_TOTAL][3] = {
     { 0xEA, 0x44, 0x36 },   /* ㄱ red          */
     { 0xF0, 0x80, 0x24 },   /* ㄴ orange       */
     { 0xF4, 0xE0, 0x30 },   /* ㄷ yellow       */
@@ -204,21 +204,23 @@ const uint8_t cons_rgb[CONS_COUNT][3] = {
     { 0xE8, 0xDE, 0xC0 },   /* ㅋ cream        */
     { 0x68, 0xF0, 0xD8 },   /* ㅌ mint (트래버) */
     { 0x28, 0xC8, 0x48 },   /* ㅍ green        */
-    { 0x98, 0xB8, 0xF4 }    /* ㅎ periwinkle   */
+    { 0x98, 0xB8, 0xF4 },   /* ㅎ periwinkle   */
+    { 0xF8, 0xB0, 0x50 }    /* ㅃ amber-gold (빠밤이) */
 };
 
-const char *const cons_name[CONS_COUNT] = {
+const char *const cons_name[CONS_TOTAL] = {
     "기역이", "니은이", "도토리", "라임", "미음이", "비읍이", "소나",
-    "오목이", "지읒이", "치읓이", "키보드", "트래버", "피읖이", "히읗이"
+    "오목이", "지읒이", "치읓이", "키보드", "트래버", "피읖이", "히읗이",
+    "빠밤이"
 };
 
-const char *const cons_role[CONS_COUNT] = {
+const char *const cons_role[CONS_TOTAL] = {
     "우체부", "상점 주인", "숲지기", "정원사", "요리사", "목수", "낚시꾼",
     "수수께끼 선생님", "화가", "음악가", "서버실 기술자", "숲의 길잡이",
-    "뱃사공", "웃음 대장"
+    "뱃사공", "웃음 대장", "쌍비읍의 수호자"
 };
 
-const char *const cons_fav[CONS_COUNT] = {
+const char *const cons_fav[CONS_TOTAL] = {
     "편지 왔어요! 오늘도 반가워요!",
     "어서 오세요! 상점은 처음이죠?",
     "도토리랑 나뭇가지, 최고예요!",
@@ -232,10 +234,11 @@ const char *const cons_fav[CONS_COUNT] = {
     "서버실 팬 소리가 자장가 같아요!",
     "우리는 다 만들지 않는다. 조합한다!",
     "파도처럼 출렁! 연못 나룻배 어때요?",
-    "하하하! 웃으면 별빛도 반짝여요!"
+    "하하하! 웃으면 별빛도 반짝여요!",
+    "빠밤! 조합의 마음은 겹칠수록 빛나요!"
 };
 
-const char *const cons_greet[CONS_COUNT] = {
+const char *const cons_greet[CONS_TOTAL] = {
     "편지 배달 준비 완료예요!",
     "축제 간식 준비하고 있어요!",
     "도토리로 장식할 거예요!",
@@ -249,12 +252,13 @@ const char *const cons_greet[CONS_COUNT] = {
     "등대 불이 잘 들어왔어요!",
     "축제를 기다려요!",
     "나룻배에 등불을 달았어요!",
-    "웃음 대포 준비 완료예요!"
+    "웃음 대포 준비 완료예요!",
+    "빠밤! 오늘도 마음이 두 번 반짝여요!"
 };
 
 uint16_t cons_color(int c)
 {
-    if (c < 0 || c >= CONS_COUNT) return RGB8(255, 255, 255);
+    if (c < 0 || c >= CONS_TOTAL) return RGB8(255, 255, 255);
     return RGB8(cons_rgb[c][0], cons_rgb[c][1], cons_rgb[c][2]);
 }
 
@@ -272,8 +276,11 @@ const char *const furn_desc[FURN_COUNT] = {
     "나무 책상", "폭신폭신 침대", "-2어가 헤엄쳐요", "깜빡깜빡 서버"
 };
 
-const char *const fish_name[3] = { "피클 붕어", "-2어", "황금 420 붕어" };
-const int fish_reward[3] = { 8, 20, 42 };
+const char *const fish_name[FISH_KIND_COUNT] = {
+    "피클 붕어", "-2어", "황금 420 붕어",
+    "420 도미", "-4어", "황금 420 상어"
+};
+const int fish_reward[FISH_KIND_COUNT] = { 8, 20, 42, 16, 44, 120 };
 
 const char *const quiz_q[3] = {
     "오목조목! 첫 번째 문제! 별빛 조각은 모두 몇 개일까요?",
@@ -287,15 +294,29 @@ const char *const quiz_opt[3][3] = {
 };
 const int quiz_ans[3] = { 1, 0, 0 };
 
-const char *const chapter_titles[7] = {
+const char *const chapter_titles[CHAPTER_COUNT] = {
     "",
     "제1장 · 도착",
     "제2장 · 세 개의 조각",
     "제3장 · 420 등대 복구",
     "제4장 · 별빛 축제 준비",
     "제5장 · 조합의 별빛 축제",
+    "제6장 · 등대 너머의 항해",
+    "제7장 · 잠든 15번째 피클",
+    "제8장 · 진짜 조합의 성소",
     "자유 놀이"
 };
+
+/* ---- v1.1.0: 비밀 섬 (420 아일랜드) maps & tables ---- */
+const char *const island_riddle_q[ISLAND_RIDDLE_COUNT] = {
+    "비밀 섬의 첫 번째 수수께끼! '비읍(ㅂ)'이 두 번 겹치면 어떤 글자가 될까요?",
+    "두 번째 수수께끼! ㅃ 빠밤이가 지키는 것은 무엇일까요?"
+};
+const char *const island_riddle_opt[ISLAND_RIDDLE_COUNT][3] = {
+    { "ㅃ", "ㅁ", "ㅍ" },
+    { "조합의 마음", "보물 상자", "도토리 창고" }
+};
+const int island_riddle_ans[ISLAND_RIDDLE_COUNT] = { 0, 0 };
 
 /* ====================================================================== */
 /*  world map                                                              */
@@ -321,6 +342,37 @@ static const char *const kMap[WORLD_H] = {
     "T....::::::::::::::....T",
     "TTTTTTTTTTTTTTTTTTTTTTTT"
 };
+
+/* 비밀 섬 (420 아일랜드) — sandy beaches, turquoise sea, ancient trees and
+ * the glowing shrine ruins in the north.  '~' ocean, 's' sand, '.' grass,
+ * ',' meadow, '#' ruin stone, ':' path, '=' wooden dock, 'T' palm/ancient tree. */
+static const char *const kIslandMap[WORLD_H] = {
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~Tss###sssT~~~~~~~",
+    "~~~~~Ts##########ss~~~~~",
+    "~~~~Ts.####:#####.Ts~~~~",
+    "~~~ss..####:#####..Ts~~~",
+    "~~~T.T.####:#####...s~~~",
+    "~~sT...::::::::::,.Tss~~",
+    "~~ss.,.,...:....,.T.Ts~~",
+    "~~~sT.,....:...,....s~~~",
+    "~~~ss...,..:.,....Tss~~~",
+    "~~~~ssT....:..T.T.ss~~~~",
+    "~~~~~ss..T.:.....ss~~~~~",
+    "~~~~~~~ssss:sssss~~~~~~~",
+    "~~~~~~~~~~~=~~~~~~~~~~~~",
+    "~~~~~~~~~~~=~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~"
+};
+
+const StructureDef island_str_defs[ISLAND_STR_COUNT] = {
+    { STR_SHRINE,  10, 3, 3, 2, -1 },   /* 조합의 제단 (glowing stone ruins) */
+    { STR_LANTERN, 15, 5, 2, 2, -1 }    /* 황금 420 shrine lantern          */
+};
+
+const uint8_t brazier_tiles[BRAZIER_COUNT][2] = { { 8, 5 }, { 14, 5 }, { 12, 7 } };
 
 const StructureDef str_defs[STR_COUNT_TOTAL] = {
     { STR_HOUSE,      3,  6, 2, 2, -1 },
@@ -370,13 +422,29 @@ static const int16_t kSin14[14] = { -3993, -3202, -1777, 0, 1777, 3202, 3993, 39
 
 int map_char(int tx, int ty)
 {
+    return map_char_area(0, tx, ty);
+}
+
+int map_char_area(int area, int tx, int ty)
+{
     if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return 'T';
+    if (area == 1) return kIslandMap[ty][tx];
     return kMap[ty][tx];
+}
+
+int map_char_cur(const Game *g, int tx, int ty)
+{
+    return map_char_area(g ? g->area : 0, tx, ty);
 }
 
 int map_tile_kind(int tx, int ty)
 {
-    char c = (char)map_char(tx, ty);
+    return map_tile_kind_area(0, tx, ty);
+}
+
+int map_tile_kind_area(int area, int tx, int ty)
+{
+    char c = (char)map_char_area(area, tx, ty);
     switch (c) {
         case ',': return T_MEADOW;
         case '#': return T_STONE;
@@ -384,9 +452,15 @@ int map_tile_kind(int tx, int ty)
         case '~': return T_WATER;
         case '=': return T_BRIDGE;
         case 'F': return T_SOIL;
+        case 's': return T_SAND;
         case 'T': return T_GRASS;
         default:  return T_GRASS;
     }
+}
+
+int map_tile_kind_cur(const Game *g, int tx, int ty)
+{
+    return map_tile_kind_area(g ? g->area : 0, tx, ty);
 }
 
 int map_bed_index(int tx, int ty)
@@ -401,10 +475,18 @@ int map_walkable(const Game *g, int tx, int ty)
 {
     char c;
     int i;
-    (void)g;
+    int area = g ? g->area : 0;
     if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return 0;
-    c = kMap[ty][tx];
+    c = map_char_area(area, tx, ty);
     if (c == 'T' || c == '~' || c == 'F') return 0;
+    if (area == 1) {
+        for (i = 0; i < ISLAND_STR_COUNT; i++) {
+            const StructureDef *d = &island_str_defs[i];
+            if (tx >= (int)d->tx && tx < (int)d->tx + (int)d->tw &&
+                ty >= (int)d->ty && ty < (int)d->ty + (int)d->th) return 0;
+        }
+        return 1;
+    }
     for (i = 0; i < STR_COUNT_TOTAL; i++) {
         const StructureDef *d = &str_defs[i];
         if (tx >= (int)d->tx && tx < (int)d->tx + (int)d->tw &&
@@ -426,6 +508,41 @@ void structure_anchor(int idx, int *ax, int *ay)
     if (ay) *ay = ((int)d->ty + (int)d->th) * 16 + 6;
 }
 
+void island_structure_anchor(int idx, int *ax, int *ay)
+{
+    const StructureDef *d;
+    if (idx < 0 || idx >= ISLAND_STR_COUNT) {
+        if (ax) *ax = 0;
+        if (ay) *ay = 0;
+        return;
+    }
+    d = &island_str_defs[idx];
+    if (ax) *ax = ((int)d->tx * 2 + (int)d->tw) * 8;
+    if (ay) *ay = ((int)d->ty + (int)d->th) * 16 + 6;
+}
+
+void boat_pos(const Game *g, int *wx, int *wy)
+{
+    if (g && g->area == 1) {
+        if (wx) *wx = 12 * 16 + 8;   /* 200: moored beside the island dock */
+        if (wy) *wy = 15 * 16 + 10;  /* 250 */
+    } else {
+        if (wx) *wx = 8 * 16 + 8;    /* 136: pond boat beside ㅍ's dock */
+        if (wy) *wy = 15 * 16 + 10;  /* 250 */
+    }
+}
+
+void brazier_center(int i, int *wx, int *wy)
+{
+    if (i < 0 || i >= BRAZIER_COUNT) {
+        if (wx) *wx = 0;
+        if (wy) *wy = 0;
+        return;
+    }
+    if (wx) *wx = (int)brazier_tiles[i][0] * 16 + 8;
+    if (wy) *wy = (int)brazier_tiles[i][1] * 16 + 12;
+}
+
 int bed_center(int i, int *wx, int *wy)
 {
     if (i < 0 || i >= BED_COUNT) return 0;
@@ -442,20 +559,46 @@ int spot_center(int i, int *wx, int *wy)
     return 1;
 }
 
+/* island-specific NPC tiles (ㅌ 트래버, ㅍ 피읖이, ㅈ 지읒이, ㅂ 비읍이, ㅃ 빠밤이) */
+static const uint8_t kIslandNpcTile[CONS_TOTAL][2] = {
+    { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
+    { 0, 0 }, { 8, 6 }, { 0, 0 }, { 0, 0 }, { 12, 12 }, { 10, 14 },
+    { 14, 6 }, { 13, 5 }
+};
+
 void npc_pos(const Game *g, int cons, int *wx, int *wy, int *hop)
 {
     int x, y, hp = 0;
-    if (cons < 0 || cons >= CONS_COUNT) {
+    if (cons < 0 || cons >= CONS_TOTAL) {
         if (wx) *wx = 0;
         if (wy) *wy = 0;
         if (hop) *hop = 0;
         return;
     }
-    if (g && (g->chapter == 5)) {
+    if (g && g->area == 1) {
+        if (cons == CONS_SSANG) {
+            /* sleeping beside the altar until awakened; awake & bobbing after */
+            x = (int)kIslandNpcTile[cons][0] * 16 + 8;
+            y = (int)kIslandNpcTile[cons][1] * 16 + 12;
+            hp = ((g->frames / 14 + cons * 3) & 1);
+        } else if (cons == CONS_TIEUT) {
+            if (g->chapter >= 8) { x = 11 * 16 + 8; y = 7 * 16 + 12; }
+            else { x = (int)kIslandNpcTile[cons][0] * 16 + 8; y = (int)kIslandNpcTile[cons][1] * 16 + 12; }
+            hp = ((g->frames / 14 + cons * 3) & 1);
+        } else if (cons == CONS_PIEUP || cons == CONS_JIEUT || cons == CONS_BIEUP) {
+            x = (int)kIslandNpcTile[cons][0] * 16 + 8;
+            y = (int)kIslandNpcTile[cons][1] * 16 + 12;
+            hp = ((g->frames / 14 + cons * 3) & 1);
+        } else {
+            x = -200; y = -200; hp = 0;
+        }
+    } else if (g && (g->chapter == 5) && cons < CONS_COUNT) {
         /* festival & credits: everyone gathers around 조합의 나무 */
         x = 192 + (kCos14[cons] * 72) / 4096;
         y = 156 + (kSin14[cons] * 40) / 4096;
         hp = ((g->frames / 10 + cons * 3) & 1);
+    } else if (cons == CONS_SSANG) {
+        x = -200; y = -200; hp = 0;   /* ㅃ lives only on the secret island */
     } else {
         x = (int)kNpcTile[cons][0] * 16 + 8;
         y = (int)kNpcTile[cons][1] * 16 + 12;
@@ -464,6 +607,17 @@ void npc_pos(const Game *g, int cons, int *wx, int *wy, int *hop)
     if (wx) *wx = x;
     if (wy) *wy = y;
     if (hop) *hop = hp;
+}
+
+int npc_active(const Game *g, int cons)
+{
+    if (!g || cons < 0 || cons >= CONS_TOTAL) return 0;
+    if (g->area == 0) return cons < CONS_COUNT;      /* 14 villagers; ㅃ stays on the island */
+    /* secret island */
+    if (cons == CONS_PIEUP || cons == CONS_JIEUT || cons == CONS_BIEUP) return 1;
+    if (cons == CONS_TIEUT) return (g->chapter >= 7) ? 1 : 0;
+    if (cons == CONS_SSANG) return (g->flags & F_SSANG_AWAKENED) ? 1 : 0;
+    return 0;
 }
 
 /* ====================================================================== */
@@ -669,7 +823,7 @@ int game_export_save(const Game *g, uint8_t *buf, int cap)
     buf[SAVE_OFF_Q_FISH] = (uint8_t)clampi(g->quest_fish, 0, 2);
     buf[SAVE_OFF_Q_GATHER] = (uint8_t)clampi(g->quest_gather, 0, 3);
     buf[SAVE_OFF_CHEER] = (uint8_t)clampi(g->cheer, 0, CHEER_MAX);
-    put16(buf + SAVE_OFF_FLAGS, (uint16_t)(g->flags & F_ALL_BITS));
+    put16(buf + SAVE_OFF_FLAGS, (uint16_t)(g->flags & F_ALL_BITS_V1));
     put16(buf + SAVE_OFF_GREET, (uint16_t)(g->greet_mask & 0x3FFF));
     put16(buf + SAVE_OFF_MET, (uint16_t)(g->met_mask & 0x3FFF));
     for (i = 0; i < CONS_COUNT; i++) buf[SAVE_OFF_FRIEND + i] = (uint8_t)clampi(g->friendship[i], 0, 5);
@@ -687,6 +841,15 @@ int game_export_save(const Game *g, uint8_t *buf, int cap)
         if (n > SAVE_NAME_CAP - 1) n = SAVE_NAME_CAP - 1;
         memcpy(buf + SAVE_OFF_TNAME, g->town_name, (size_t)n);
     }
+    /* ---- v1.1.0 v2 extension block ---- */
+    buf[SAVE_OFF_AREA] = (uint8_t)clampi(g->area, 0, 1);
+    buf[SAVE_OFF_RUNE_MASK] = (uint8_t)(g->rune_mask & 0x07);
+    buf[SAVE_OFF_BRAZIER_MASK] = (uint8_t)(g->brazier_mask & 0x07);
+    buf[SAVE_OFF_RIDDLE_MASK] = (uint8_t)(g->riddle_mask & 0x03);
+    put32(buf + SAVE_OFF_FLAGS32, g->flags & F_ALL_BITS);
+    buf[SAVE_OFF_FISH_M4] = (uint8_t)clampi(g->fish_m4, 0, CAP_ITEMS);
+    buf[SAVE_OFF_FISH_SHARK] = (uint8_t)clampi(g->fish_shark, 0, CAP_ITEMS);
+    buf[SAVE_OFF_FRIEND_SSANG] = (uint8_t)clampi(g->friendship[CONS_SSANG], 0, 5);
     put32(buf + 8, game_crc32(buf + 12, SAVE_FILE_SIZE - 12));
     return SAVE_FILE_SIZE;
 }
@@ -713,91 +876,188 @@ static int name_field_valid(const uint8_t *p, int cap, char *out)
     return 1;
 }
 
-int game_import_save(Game *g, const uint8_t *buf, int len)
+/* shared field validation; uplifts a validated save into the live Game.
+ * version: 1 or 2.  `ext` is NULL for v1 saves. */
+typedef struct {
+    int px, py;
+    uint32_t rng, flags32;
+    int chapter, seeds, wood, berry, fish, fish_m2, fish_gold, shards;
+    int q_flower, q_fish, q_gather, cheer;
+    int area, rune_mask, brazier_mask, riddle_mask, fish_m4, fish_shark, friend_ssang;
+    uint16_t greet, met;
+    uint8_t friend_14[CONS_COUNT];
+    uint8_t flowers[BED_COUNT];
+    int gather, furn_owned, furn_placed, quiz_idx, pcolor;
+    char pname[SAVE_NAME_CAP], tname[SAVE_NAME_CAP];
+} ParsedSave;
+
+static int parse_common_save(const uint8_t *buf, int version, ParsedSave *o)
 {
     int i;
     uint32_t crc, stored;
-    uint16_t flags;
-    int px, py;
-    char pname[SAVE_NAME_CAP], tname[SAVE_NAME_CAP];
+    uint16_t flags16;
+    int flags_max_chapter = (version == 1) ? 6 : CHAPTER_MAX;
 
-    if (!g || !buf) return 0;
-    if (len != SAVE_FILE_SIZE) return 0;
     if (buf[0] != 'P' || buf[1] != 'K' || buf[2] != 'F' || buf[3] != 'R') return 0;
-    if (get16(buf + 4) != SAVE_VERSION) return 0;
-    if (get16(buf + 6) != SAVE_FILE_SIZE) return 0;
-    crc = game_crc32(buf + 12, SAVE_FILE_SIZE - 12);
-    stored = get32(buf + 8);
-    if (crc != stored) return 0;
+    if (version == 1) {
+        if (get16(buf + 4) != SAVE_VERSION_V1 || get16(buf + 6) != SAVE_V1_SIZE) return 0;
+        crc = game_crc32(buf + 12, SAVE_V1_SIZE - 12);
+        stored = get32(buf + 8);
+        if (crc != stored) return 0;
+        for (i = SAVE_OFF_RESERVED_V1; i < SAVE_V1_SIZE; i++) if (buf[i] != 0) return 0;
+    } else {
+        if (get16(buf + 4) != SAVE_VERSION || get16(buf + 6) != SAVE_FILE_SIZE) return 0;
+        crc = game_crc32(buf + 12, SAVE_FILE_SIZE - 12);
+        stored = get32(buf + 8);
+        if (crc != stored) return 0;
+        for (i = SAVE_OFF_RESERVED; i < SAVE_FILE_SIZE; i++) if (buf[i] != 0) return 0;
+    }
 
-    /* reserved bytes must be zero */
-    for (i = SAVE_OFF_RESERVED; i < SAVE_FILE_SIZE; i++) if (buf[i] != 0) return 0;
-
-    px = get16(buf + SAVE_OFF_PX);
-    py = get16(buf + SAVE_OFF_PY);
-    if (px < 0 || px >= WORLD_PX_W || py < 0 || py >= WORLD_PX_H) return 0;
+    o->px = get16(buf + SAVE_OFF_PX);
+    o->py = get16(buf + SAVE_OFF_PY);
+    if (o->px < 0 || o->px >= WORLD_PX_W || o->py < 0 || o->py >= WORLD_PX_H) return 0;
     if (get32(buf + SAVE_OFF_COINS) > (uint32_t)COINS_MAX) return 0;
     if (get16(buf + SAVE_OFF_DAYTIME) >= DAY_CYCLE) return 0;
-    if (buf[SAVE_OFF_CHAPTER] < 1 || buf[SAVE_OFF_CHAPTER] > CHAPTER_FREE) return 0;
-    if (buf[SAVE_OFF_SEEDS] > CAP_ITEMS || buf[SAVE_OFF_WOOD] > CAP_ITEMS || buf[SAVE_OFF_BERRY] > CAP_ITEMS) return 0;
-    if (buf[SAVE_OFF_FISH] > CAP_ITEMS || buf[SAVE_OFF_FISH_M2] > CAP_ITEMS || buf[SAVE_OFF_FISH_GOLD] > CAP_ITEMS) return 0;
-    if (buf[SAVE_OFF_FISH_M2] > buf[SAVE_OFF_FISH] || buf[SAVE_OFF_FISH_GOLD] > buf[SAVE_OFF_FISH]) return 0;
-    if (buf[SAVE_OFF_SHARDS] > CAP_SHARDS) return 0;
-    if (buf[SAVE_OFF_Q_FLOWER] > BED_COUNT || buf[SAVE_OFF_Q_FISH] > 2 || buf[SAVE_OFF_Q_GATHER] > 3) return 0;
-    if (buf[SAVE_OFF_CHEER] > CHEER_MAX) return 0;
-    flags = get16(buf + SAVE_OFF_FLAGS);
-    if (flags & (uint16_t)~F_ALL_BITS) return 0;
-    if ((flags & F_HAS_PART) && (flags & F_PART_GIVEN)) return 0;
-    if ((flags & F_GOLD_GLOW) && !(flags & F_GOLD_UNLOCKED)) return 0;
-    if (get16(buf + SAVE_OFF_GREET) & (uint16_t)~0x3FFFu) return 0;
-    if (get16(buf + SAVE_OFF_MET) & (uint16_t)~0x3FFFu) return 0;
-    for (i = 0; i < CONS_COUNT; i++) if (buf[SAVE_OFF_FRIEND + i] > 5) return 0;
-    for (i = 0; i < BED_COUNT; i++) if (buf[SAVE_OFF_FLOWERS + i] > 2) return 0;
-    if (buf[SAVE_OFF_GATHER] & (uint8_t)~0x3Fu) return 0;
-    if (buf[SAVE_OFF_FURN_OWNED] & (uint8_t)~0x0Fu) return 0;
-    if (buf[SAVE_OFF_FURN_PLACED] & (uint8_t)~0x0Fu) return 0;
-    if (buf[SAVE_OFF_FURN_PLACED] & (uint8_t)~buf[SAVE_OFF_FURN_OWNED]) return 0;
-    if (buf[SAVE_OFF_QUIZ_IDX] > 3) return 0;
-    if (buf[SAVE_OFF_PCOLOR] >= PC_COUNT) return 0;
-    if (!name_field_valid(buf + SAVE_OFF_PNAME, SAVE_NAME_CAP, pname)) return 0;
-    if (!name_field_valid(buf + SAVE_OFF_TNAME, SAVE_NAME_CAP, tname)) return 0;
+    o->chapter = buf[SAVE_OFF_CHAPTER];
+    if (o->chapter < 1 || o->chapter > flags_max_chapter) return 0;
+    o->seeds = buf[SAVE_OFF_SEEDS]; o->wood = buf[SAVE_OFF_WOOD]; o->berry = buf[SAVE_OFF_BERRY];
+    if (o->seeds > CAP_ITEMS || o->wood > CAP_ITEMS || o->berry > CAP_ITEMS) return 0;
+    o->fish = buf[SAVE_OFF_FISH]; o->fish_m2 = buf[SAVE_OFF_FISH_M2]; o->fish_gold = buf[SAVE_OFF_FISH_GOLD];
+    if (o->fish > CAP_ITEMS || o->fish_m2 > CAP_ITEMS || o->fish_gold > CAP_ITEMS) return 0;
+    if (o->fish_m2 > o->fish || o->fish_gold > o->fish) return 0;
+    o->shards = buf[SAVE_OFF_SHARDS];
+    if (o->shards > CAP_SHARDS) return 0;
+    o->q_flower = buf[SAVE_OFF_Q_FLOWER]; o->q_fish = buf[SAVE_OFF_Q_FISH]; o->q_gather = buf[SAVE_OFF_Q_GATHER];
+    if (o->q_flower > BED_COUNT || o->q_fish > 2 || o->q_gather > 3) return 0;
+    o->cheer = buf[SAVE_OFF_CHEER];
+    if (o->cheer > CHEER_MAX) return 0;
+    flags16 = get16(buf + SAVE_OFF_FLAGS);
+    if (version == 1) {
+        if (flags16 & (uint16_t)~F_ALL_BITS_V1) return 0;
+        o->flags32 = (uint32_t)flags16;
+        o->area = 0; o->rune_mask = 0; o->brazier_mask = 0; o->riddle_mask = 0;
+        o->fish_m4 = 0; o->fish_shark = 0; o->friend_ssang = 0;
+    } else {
+        uint32_t f32 = get32(buf + SAVE_OFF_FLAGS32);
+        if (f32 & ~F_ALL_BITS) return 0;
+        if ((f32 & 0xFFFFu) != (uint32_t)flags16) return 0;
+        o->flags32 = f32;
+        o->area = buf[SAVE_OFF_AREA];
+        o->rune_mask = buf[SAVE_OFF_RUNE_MASK];
+        o->brazier_mask = buf[SAVE_OFF_BRAZIER_MASK];
+        o->riddle_mask = buf[SAVE_OFF_RIDDLE_MASK];
+        o->fish_m4 = buf[SAVE_OFF_FISH_M4];
+        o->fish_shark = buf[SAVE_OFF_FISH_SHARK];
+        o->friend_ssang = buf[SAVE_OFF_FRIEND_SSANG];
+        if (o->area < 0 || o->area > 1) return 0;
+        if (o->rune_mask & ~0x07) return 0;
+        if (o->brazier_mask & ~0x07) return 0;
+        if (o->riddle_mask & ~0x03) return 0;
+        if (o->fish_m4 > CAP_ITEMS || o->fish_shark > CAP_ITEMS) return 0;
+        if (o->fish_m4 > o->fish || o->fish_shark > o->fish) return 0;
+        if (o->friend_ssang > 5) return 0;
+        /* rune mask mirrors the flag bits */
+        if (((o->rune_mask & 1) != 0) != ((f32 & F_RUNE_RIDDLE) != 0)) return 0;
+        if (((o->rune_mask & 2) != 0) != ((f32 & F_RUNE_FISH) != 0)) return 0;
+        if (((o->rune_mask & 4) != 0) != ((f32 & F_RUNE_BRAZIER) != 0)) return 0;
+        if ((o->rune_mask & 1) && o->riddle_mask != 3) return 0;
+        if ((o->rune_mask & 4) && o->brazier_mask != 7) return 0;
+        if (o->rune_mask && !(f32 & F_ISLAND_REACHED)) return 0;
+        if ((f32 & F_SSANG_AWAKENED) && o->rune_mask != 7) return 0;
+        if ((f32 & F_SHRINE_DONE) && !(f32 & F_SSANG_AWAKENED)) return 0;
+        if ((f32 & F_TRUE_ENDING) && !(f32 & F_SHRINE_DONE)) return 0;
+        if ((f32 & F_ISLAND_FREE) && !(f32 & F_TRUE_ENDING)) return 0;
+        if (o->area == 1 && !(f32 & F_ISLAND_REACHED)) return 0;
+        if (o->area == 1 && o->chapter < 7) return 0;
+        if (o->area == 0 && (o->chapter == 7 || o->chapter == 8)) return 0;
+    }
+    if ((o->flags32 & F_HAS_PART) && (o->flags32 & F_PART_GIVEN)) return 0;
+    if ((o->flags32 & F_GOLD_GLOW) && !(o->flags32 & F_GOLD_UNLOCKED)) return 0;
+    o->greet = get16(buf + SAVE_OFF_GREET);
+    o->met = get16(buf + SAVE_OFF_MET);
+    if ((o->greet & (uint16_t)~0x3FFFu) || (o->met & (uint16_t)~0x3FFFu)) return 0;
+    for (i = 0; i < CONS_COUNT; i++) {
+        o->friend_14[i] = buf[SAVE_OFF_FRIEND + i];
+        if (o->friend_14[i] > 5) return 0;
+    }
+    for (i = 0; i < BED_COUNT; i++) {
+        o->flowers[i] = buf[SAVE_OFF_FLOWERS + i];
+        if (o->flowers[i] > 2) return 0;
+    }
+    o->gather = buf[SAVE_OFF_GATHER];
+    if (o->gather & (uint8_t)~0x3Fu) return 0;
+    o->furn_owned = buf[SAVE_OFF_FURN_OWNED];
+    o->furn_placed = buf[SAVE_OFF_FURN_PLACED];
+    if (o->furn_owned & (uint8_t)~0x0Fu) return 0;
+    if (o->furn_placed & (uint8_t)~0x0Fu) return 0;
+    if (o->furn_placed & (uint8_t)~o->furn_owned) return 0;
+    o->quiz_idx = buf[SAVE_OFF_QUIZ_IDX];
+    if (o->quiz_idx > 3) return 0;
+    o->pcolor = buf[SAVE_OFF_PCOLOR];
+    if (o->pcolor >= PC_COUNT) return 0;
+    if (!name_field_valid(buf + SAVE_OFF_PNAME, SAVE_NAME_CAP, o->pname)) return 0;
+    if (!name_field_valid(buf + SAVE_OFF_TNAME, SAVE_NAME_CAP, o->tname)) return 0;
+    o->rng = get32(buf + SAVE_OFF_RNG);
+    return 1;
+}
+
+int game_import_save(Game *g, const uint8_t *buf, int len)
+{
+    ParsedSave pv;
+    int i, version;
+
+    if (!g || !buf) return 0;
+    if (len == SAVE_V1_SIZE) version = 1;
+    else if (len == SAVE_FILE_SIZE) version = 2;
+    else return 0;
+    if (!parse_common_save(buf, version, &pv)) return 0;
 
     /* all checks passed: commit */
-    g->px = px;
-    g->py = py;
+    g->px = pv.px;
+    g->py = pv.py;
     g->coins = get32(buf + SAVE_OFF_COINS);
-    g->rng = get32(buf + SAVE_OFF_RNG);
+    g->rng = pv.rng;
     if (g->rng == 0) g->rng = 0x4200C0DEu;
     g->day_time = get16(buf + SAVE_OFF_DAYTIME);
-    g->chapter = buf[SAVE_OFF_CHAPTER];
-    g->seeds = buf[SAVE_OFF_SEEDS];
-    g->wood = buf[SAVE_OFF_WOOD];
-    g->berry = buf[SAVE_OFF_BERRY];
-    g->fish = buf[SAVE_OFF_FISH];
-    g->fish_m2 = buf[SAVE_OFF_FISH_M2];
-    g->fish_gold = buf[SAVE_OFF_FISH_GOLD];
-    g->shards = buf[SAVE_OFF_SHARDS];
-    g->quest_flower = buf[SAVE_OFF_Q_FLOWER];
-    g->quest_fish = buf[SAVE_OFF_Q_FISH];
-    g->quest_gather = buf[SAVE_OFF_Q_GATHER];
-    g->cheer = buf[SAVE_OFF_CHEER];
-    g->flags = (uint32_t)flags;
-    g->greet_mask = get16(buf + SAVE_OFF_GREET);
-    g->met_mask = get16(buf + SAVE_OFF_MET);
-    for (i = 0; i < CONS_COUNT; i++) g->friendship[i] = buf[SAVE_OFF_FRIEND + i];
-    for (i = 0; i < BED_COUNT; i++) { g->flower_state[i] = buf[SAVE_OFF_FLOWERS + i]; g->flower_timer[i] = 0; }
-    g->gather_mask = buf[SAVE_OFF_GATHER];
-    g->furn_owned = buf[SAVE_OFF_FURN_OWNED];
-    g->furn_placed = buf[SAVE_OFF_FURN_PLACED];
-    g->quiz_idx = buf[SAVE_OFF_QUIZ_IDX];
-    g->player_color = buf[SAVE_OFF_PCOLOR];
-    s_copy(g->player_name, sizeof(g->player_name), pname);
-    s_copy(g->town_name, sizeof(g->town_name), tname);
+    g->chapter = pv.chapter;
+    g->seeds = pv.seeds;
+    g->wood = pv.wood;
+    g->berry = pv.berry;
+    g->fish = pv.fish;
+    g->fish_m2 = pv.fish_m2;
+    g->fish_gold = pv.fish_gold;
+    g->shards = pv.shards;
+    g->quest_flower = pv.q_flower;
+    g->quest_fish = pv.q_fish;
+    g->quest_gather = pv.q_gather;
+    g->cheer = pv.cheer;
+    g->flags = pv.flags32;
+    g->greet_mask = pv.greet;
+    g->met_mask = pv.met;
+    for (i = 0; i < CONS_COUNT; i++) g->friendship[i] = pv.friend_14[i];
+    g->friendship[CONS_SSANG] = (uint8_t)pv.friend_ssang;
+    for (i = 0; i < BED_COUNT; i++) { g->flower_state[i] = pv.flowers[i]; g->flower_timer[i] = 0; }
+    g->gather_mask = pv.gather;
+    g->furn_owned = pv.furn_owned;
+    g->furn_placed = pv.furn_placed;
+    g->quiz_idx = pv.quiz_idx;
+    g->player_color = pv.pcolor;
+    s_copy(g->player_name, sizeof(g->player_name), pv.pname);
+    s_copy(g->town_name, sizeof(g->town_name), pv.tname);
+    g->area = pv.area;
+    g->rune_mask = pv.rune_mask;
+    g->brazier_mask = pv.brazier_mask;
+    g->riddle_mask = pv.riddle_mask;
+    g->fish_m4 = pv.fish_m4;
+    g->fish_shark = pv.fish_shark;
+    g->migrated_v1 = (version == 1) ? 1 : 0;
     g->save_loaded = 1;
     g->cam_x_q8 = g->px << 8;
     g->pdir = 0;
     g->moving = 0;
     g->camera_snap = 1;
+    g->boat_frames = 0;
+    g->true_end_frames = 0;
     return 1;
 }
 
@@ -904,6 +1164,82 @@ static const ScriptPage kFinale[] = {
     SP_T(-1, 0, "열네 글자가 모두 모이자, 조합의 나무가 환하게 빛났다!"),
     SP_T(CONS_TIEUT, 1, "우리는 다 만들지 않는다. 우리는 조합한다!"),
     SP_T(CONS_TIEUT, 1, "고마워요! 덕분에 피클의 숲의 별빛이 돌아왔어요!")
+};
+
+/* ----- v1.1.0 expansion: Chapter 6 - 등대 너머의 항해 ----- */
+static const ScriptPage kScriptCh6[] = {
+    SP_T(-1, 0, "별빛 축제가 끝난 밤... 420 등대가 바다 저편을 향해 황금빛을 길게 쏘아 보낸다!"),
+    SP_T(-1, 0, "반짝이는 빛줄기 속에, 아무도 모르는 신호가 숨어 있었다!"),
+    SP_T(CONS_TIEUT, 2, "어머나! 저거 봐요! 420 등대가 바다 위에 황금 글자를 그리고 있어요!"),
+    SP_T(CONS_TIEUT, 0, "저건 피클의 숲에서 잊힌 '옛 자음 문자'예요. 나도 다는 못 읽어요..."),
+    SP_T(CONS_KIEUK, 0, "삐빅! 걱정 마세요. 서버실 조합 4KB 엔진이면 해독할 수 있어요!"),
+    SP_T(CONS_KIEUK, 2, "삐빅... 분석 중... 해독 완료! '남쪽 수평선 너머, 잊힌 자음이 기다린다'!"),
+    SP_T(CONS_TIEUT, 1, "남쪽 수평선 너머라면... 비밀 섬이에요! 남쪽 부두의 ㅍ 피읖이에게 가 보세요!"),
+    SP_T(CONS_TIEUT, 0, "ㅍ 피읖이는 뱃사공이에요. 분명 나룻배를 준비해 줄 거예요!")
+};
+
+/* ----- Chapter 7: 잠든 15번째 피클 (island arrival) ----- */
+static const ScriptPage kIslandArrive[] = {
+    SP_T(-1, 0, "출렁출렁... 달빛 물결을 가르고, 마침내 비밀 섬에 닿았다!"),
+    SP_T(-1, 0, "황금빛 모래와 청록빛 바다, 고대 나무들 사이로 빛나는 석상 유적이 보인다!"),
+    SP_T(CONS_TIEUT, 1, "여기가 '비밀 섬'이에요! 공기에서 반짝이는 조합 냄새가 나요!"),
+    SP_T(CONS_TIEUT, 0, "잠든 15번째 피클을 깨우려면 세 개의 고대 석상 룬이 필요해요."),
+    SP_T(CONS_TIEUT, 0, "ㅈ 지읒이와 ㅂ 비읍이의 수수께끼, 섬에서만 잡히는 신비한 물고기, 그리고 제단 앞 세 화로의 불빛!"),
+    SP_T(CONS_TIEUT, 1, "이 세 가지를 모아 제단으로 와요! 나는 부두 근처에서 기다릴게요!")
+};
+
+/* island riddles: ㅈ 지읒이 (0) and ㅂ 비읍이 (1) */
+static const ScriptPage kRiddleJieutIntro[] = {
+    SP_T(CONS_JIEUT, 1, "어서 와요, 비밀 섬에! 나는 화가 지읒이예요."),
+    SP_T(CONS_JIEUT, 0, "이 섬의 벽화를 그리다가, 석상 룬을 지키는 수수께끼를 맡게 됐어요."),
+    SP_C2(CONS_JIEUT, 1, "첫 번째 수수께끼! 맞히면 고대 석상 룬 하나가 빛날 거예요.", DLG_RIDDLE_OPEN, 0, "도전!", "다음에!")
+};
+static const ScriptPage kRiddleBieupIntro[] = {
+    SP_T(CONS_BIEUP, 1, "안녕! 목수 비읍이야. 이 섬의 유적은 내가 다 고쳤지!"),
+    SP_T(CONS_BIEUP, 0, "잠든 15번째 피클에 대한 수수께끼를 알고 있어. 맞혀 볼래?"),
+    SP_C2(CONS_BIEUP, 1, "두 번째 수수께끼! ㅃ 빠밤이에 대해 잘 생각해 봐!", DLG_RIDDLE_OPEN, 1, "도전!", "다음에!")
+};
+
+/* ----- ㅃ 빠밤이 awakening ----- */
+static const ScriptPage kAwaken[] = {
+    SP_T(-1, 0, "세 개의 고대 룬이 하나로 모이자, 제단 앞 석상이 황금빛으로 물들기 시작한다!"),
+    SP_T(-1, 0, "쿠구궁... 돌 틈에서 반짝이는 ㅃ이 눈을 뜬다!"),
+    SP_T(CONS_SSANG, 2, "빠... 빠밤! 드디어 일어났어! 깨워 줘서 고마워!"),
+    SP_T(CONS_SSANG, 1, "나는 15번째 피클, 쌍비읍의 수호자 '빠밤이'야!"),
+    SP_T(CONS_SSANG, 0, "왜 내가 잠들었는지 아니? ㅂ이 두 번 겹쳐 ㅃ이 되면, 같은 건 두 번 있어 봐야 소용없다고 생각했거든."),
+    SP_T(CONS_SSANG, 1, "하지만 '조합'에는 ㅂ과 ㅃ이 함께 살아! 같은 마음이 두 번 겹칠 때, 조합은 더 단단해지는 거야!"),
+    SP_T(CONS_TIEUT, 1, "빠밤이를 만나다니! 이제 진짜 조합의 성소를 깨울 때예요!"),
+    SP_T(CONS_SSANG, 0, "ㅌ 트래버, 그리고 우리를 깨워 준 친구야! 조합의 제단 앞으로 와!")
+};
+
+/* ----- Chapter 8: 진짜 조합의 성소 -> true ending ----- */
+static const ScriptPage kShrineActivate[] = {
+    SP_T(-1, 0, "ㅌ 트래버, 빠밤이, 그리고 친구가 조합의 제단 앞에 나란히 섰다."),
+    SP_T(CONS_TIEUT, 1, "제단에 손을 올려요! 우리가 함께 만든 모든 순간이 이곳에 모여 있어요!"),
+    SP_T(CONS_SSANG, 1, "빠밤! ㅂ과 ㅃ, 그리고 우리의 마음을 하나로 조합해!"),
+    SP_T(-1, 0, "제단의 룬이 하나둘 빛나며, 하늘 위로 기억이 떠오른다!"),
+    SP_T(-1, 0, "숲 버스, 꽃밭, 연못, 별빛 축제... 그리고 이 비밀 섬의 달빛 항해까지."),
+    SP_T(-1, 0, "우리가 함께 만든 모든 순간이 하나의 코드다."),
+    SP_T(CONS_TIEUT, 1, "우리는 다 만들지 않는다. 우리는 조합한다. 그리고 이제, 함께 빛난다!"),
+    SP_T(CONS_SSANG, 1, "빠밤! 진짜 조합의 성소가 활짝 열렸어! 황금빛 별빛이 쏟아진다!")
+};
+
+/* Chapter 6 village chatter (14 villagers) */
+static const char *const kChat6[CONS_COUNT] = {
+    "420 등대가 밤마다 바다로 편지를 보내고 있어요! 멋지죠?",
+    "배를 타러 오셨나요? ㅍ 피읖이에게 물어보세요! 출렁출렁!",
+    "비밀 섬에도 도토리가 있을까요? 가 보고 싶어요!",
+    "비밀 섬에 꽃이 피면 얼마나 예쁠까요? 상상만 해도 신나요!",
+    "항해에는 따뜻한 딸기국! 배 위에서 먹어도 맛있어요!",
+    "나룻배를 뚝딱 고쳐 뒀어요! ㅍ 피읖이가 아주 좋아하더라고요!",
+    "비밀 섬 바다에는 황금빛 상어가 산대요! 앗, 비밀이었나!",
+    "오목조목! 항해 문제! 420 등대와 배, 무엇이 빠졌을까요? ...정답은 출발!",
+    "비밀 섬의 벽화, 꼭 보고 싶어요! 신비한 색이 가득할 거야!",
+    "달빛 항해 노래를 만들었어요! 치읓치읓, 출렁출렁!",
+    "삐빅! 황금 메시지는 조합 4KB에 저장해 뒀어요. 안심하세요!",
+    "남쪽 부두의 ㅍ 피읖이에게 가면 배가 기다리고 있어요!",
+    "출렁출렁! 나룻배 준비 완료! 남쪽 부두로 오세요!",
+    "하하하! 항해도 웃음이 최고예요! 조심히 다녀와요!"
 };
 
 /* ----- chapter-reactive villager chat (index = chapter; 4/5 special) ----- */
@@ -1062,6 +1398,14 @@ void dex_cell_rect(int idx, int *x, int *y, int *w, int *h)
     if (h) *h = DEX_CELL_H;
 }
 
+void dex_legend_rect(int *x, int *y, int *w, int *h)
+{
+    if (x) *x = DEX_LEG_X;
+    if (y) *y = DEX_LEG_Y;
+    if (w) *w = DEX_LEG_W;
+    if (h) *h = DEX_LEG_H;
+}
+
 void furn_slot_rect(int idx, int *x, int *y, int *w, int *h)
 {
     int col = idx % 2, row = idx / 2;
@@ -1215,6 +1559,22 @@ static void enter_world(Game *g);
 static void start_ch3(Game *g);
 static void start_ch4(Game *g);
 static void start_finale(Game *g);
+static void start_ch6(Game *g);
+static void start_ch7(Game *g);
+static void start_ch8(Game *g);
+static void start_awaken(Game *g);
+static void start_true_ending(Game *g);
+static void start_boat(Game *g, int dir);
+static void boat_update(Game *g, const GameInput *in);
+static void true_end_update(Game *g, const GameInput *in);
+static void boat_arrive(Game *g);
+static void boat_offer(Game *g);
+static void ask_riddle(Game *g, int r);
+static void shrine_offer(Game *g);
+static void toggle_lantern(Game *g);
+static void light_brazier(Game *g, int idx);
+static void set_rune(Game *g, int bit);
+static void island_talk(Game *g, int c);
 static void picker_open(Game *g, int for_kind);
 static void quiz_show(Game *g, int qidx);
 static void quiz_feedback(Game *g, int q, int correct);
@@ -1619,20 +1979,333 @@ void game_start_credits(Game *g)
     g->finale_started = 1;
     g->bot_mode = BOT_CREDITS;
     g->credits_timer = 0;
+    g->boat_frames = 0;
+    g->true_end_frames = 0;
     sfx_emit(g, SFX_CHAPTER);
 }
 
 void game_finish_credits(Game *g)
 {
-    g->chapter = CHAPTER_FREE;
-    g->flags |= F_ENDING_SEEN;
-    g->bot_mode = BOT_HUD;
     g->credits_timer = 0;
+    g->bot_mode = BOT_HUD;
     g->dlg.active = 0;
-    game_set_banner(g, chapter_titles[6]);
+    g->dlg.script = 0;
+
+    if ((g->flags & F_SHRINE_DONE) && !(g->flags & F_TRUE_ENDING)) {
+        /* upgraded true-ending credits finished: unlock the secret island */
+        g->flags |= F_TRUE_ENDING | F_ISLAND_FREE;
+        g->chapter = CHAPTER_FREE;
+        g->area = 1;
+        game_set_banner(g, chapter_titles[9]);
+        game_toast(g, "진짜 조합의 성소가 열렸어요! 비밀 섬 자유 여행 + 황금 420 등불!");
+        sfx_emit(g, SFX_CHAPTER);
+        burst_particles(g, 216, 100, 16, 30, RGB8(255, 220, 90), 1);
+        burst_particles(g, 168, 80, 10, 24, RGB8(255, 170, 220), 1);
+        g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+        return;
+    }
+    if (!(g->flags & F_ENDING_SEEN)) {
+        /* Ch.5 starfest credits finished -> immediately begin Chapter 6! */
+        g->flags |= F_ENDING_SEEN;
+        start_ch6(g);
+        return;
+    }
+    g->chapter = CHAPTER_FREE;
+    game_set_banner(g, chapter_titles[9]);
     game_toast(g, "이제 피클의 숲을 자유롭게 즐겨요!");
     sfx_emit(g, SFX_CHAPTER);
     g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+}
+
+/* ====================================================================== */
+/*  v1.1.0 expansion: Ch.6~8, boat cutscene, true ending                  */
+/* ====================================================================== */
+
+static void set_rune(Game *g, int bit)
+{
+    g->rune_mask |= (bit & 7);
+    if (bit & 1) g->flags |= F_RUNE_RIDDLE;
+    if (bit & 2) g->flags |= F_RUNE_FISH;
+    if (bit & 4) g->flags |= F_RUNE_BRAZIER;
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+}
+
+static void start_ch6(Game *g)
+{
+    if (g->flags & F_CH6_STARTED) return;
+    g->flags |= F_CH6_STARTED;
+    g->chapter = 6;
+    g->area = 0;
+    g->day_time = DAY_NIGHT + 30;
+    game_set_banner(g, chapter_titles[6]);
+    game_toast(g, "420 등대가 바다 너머로 황금 메시지를 보낸다!");
+    sfx_emit(g, SFX_CHAPTER);
+    burst_particles(g, 192, 48, 12, 24, RGB8(255, 220, 90), 0);
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+    game_start_script(g, kScriptCh6, SCRIPT_LEN(kScriptCh6), DLG_CH6_MESSAGE, 0);
+}
+
+static void start_ch7(Game *g)
+{
+    g->area = 1;
+    g->chapter = 7;
+    g->flags |= F_ISLAND_REACHED;
+    g->day_time = DAY_NIGHT + 80;
+    game_set_banner(g, chapter_titles[7]);
+    game_toast(g, "비밀 섬에 도착했다! 세 개의 고대 룬을 찾아요!");
+    sfx_emit(g, SFX_CHAPTER);
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+    game_start_script(g, kIslandArrive, SCRIPT_LEN(kIslandArrive), DLG_NONE, 0);
+}
+
+static void start_awaken(Game *g)
+{
+    int wx, wy;
+    if (g->flags & F_SSANG_AWAKENED) return;
+    g->flags |= F_SSANG_AWAKENED;
+    if (g->friendship[CONS_SSANG] < 1) g->friendship[CONS_SSANG] = 1;
+    npc_pos(g, CONS_SSANG, &wx, &wy, 0);
+    sfx_emit(g, SFX_GOLD);
+    burst_particles(g, wx, wy - 12, 16, 28, RGB8(255, 220, 90), 1);
+    burst_particles(g, wx, wy - 8, 8, 20, RGB8(255, 190, 240), 1);
+    game_toast(g, "잠든 15번째 피클이 깨어난다!");
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+    game_start_script(g, kAwaken, SCRIPT_LEN(kAwaken), DLG_SSANG_AWAKEN, 0);
+}
+
+static void start_ch8(Game *g)
+{
+    g->chapter = 8;
+    g->flags |= F_CH8_STARTED;
+    g->day_time = DAY_NIGHT + 140;
+    game_set_banner(g, chapter_titles[8]);
+    game_toast(g, "빠밤이와 함께! 조합의 제단을 깨워요!");
+    sfx_emit(g, SFX_CHAPTER);
+    burst_particles(g, 184, 86, 14, 26, RGB8(255, 220, 90), 1);
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+}
+
+static void start_true_ending(Game *g)
+{
+    g->flags |= F_SHRINE_DONE;
+    g->bot_mode = BOT_TRUE_ENDING;
+    g->true_end_frames = 0;
+    g->boat_frames = 0;
+    g->dlg.active = 0;
+    g->dlg.script = 0;
+    g->part_n = 0;
+    g->day_time = DAY_NIGHT + 90;
+    sfx_emit(g, SFX_GOLD);
+    burst_particles(g, 184, 86, 18, 32, RGB8(255, 220, 90), 1);
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+}
+
+static void true_end_update(Game *g, const GameInput *in)
+{
+    g->true_end_frames++;
+    if (g->true_end_frames >= TRUE_END_FRAMES ||
+        (g->true_end_frames > 40 && ((in->keys_down & (GK_A | GK_START)) || in->touch_down))) {
+        game_start_credits(g);
+    }
+}
+
+static void start_boat(Game *g, int dir)
+{
+    g->boat_dir = dir ? 1 : 0;
+    g->boat_frames = 0;
+    g->bot_mode = BOT_BOAT;
+    g->dlg.active = 0;
+    g->dlg.script = 0;
+    g->day_time = DAY_NIGHT + 60;   /* moonlit waves for the voyage */
+    g->part_n = 0;
+    g->moving = 0;
+    if (dir == 0) g->flags |= F_BOAT_READY;
+    sfx_emit(g, SFX_SPLASH);
+    sfx_emit(g, SFX_CHAPTER);
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+}
+
+static void boat_update(Game *g, const GameInput *in)
+{
+    g->boat_frames++;
+    if (g->boat_frames >= BOAT_CUTSCENE_FRAMES ||
+        (g->boat_frames > 24 && ((in->keys_down & (GK_A | GK_B | GK_START)) || in->touch_down))) {
+        boat_arrive(g);
+    }
+}
+
+static void boat_arrive(Game *g)
+{
+    g->boat_frames = 0;
+    g->part_n = 0;
+    g->moving = 0;
+    if (g->boat_dir == 0) {
+        g->area = 1;
+        g->px = 11 * 16 + 8;
+        g->py = 15 * 16 + 12;
+        g->cam_x_q8 = g->px << 8;
+        g->camera_snap = 1;
+        g->pdir = 1;
+        if (g->chapter == 6 && !(g->flags & F_ISLAND_REACHED)) {
+            start_ch7(g);
+        } else {
+            g->bot_mode = BOT_HUD;
+            game_toast(g, "비밀 섬에 도착했어요!");
+            sfx_emit(g, SFX_CHIME);
+            g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+        }
+    } else {
+        g->area = 0;
+        g->px = 10 * 16 + 8;
+        g->py = 16 * 16 + 12;
+        g->cam_x_q8 = g->px << 8;
+        g->camera_snap = 1;
+        g->pdir = 0;
+        g->bot_mode = BOT_HUD;
+        g->day_time = 620;
+        game_toast(g, "피클의 숲에 도착했어요!");
+        sfx_emit(g, SFX_CHIME);
+        g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+    }
+}
+
+static void boat_offer(Game *g)
+{
+    if (g->area == 0) {
+        if (g->chapter == 6 && !(g->flags & F_CH6_MESSAGE)) {
+            game_start_dialogue(g, CONS_PIEUP, 0, "출렁출렁! 420 등대가 보낸 메시지를 먼저 확인해 봐요!", DLG_VILLAGER_TALK, CONS_PIEUP);
+            return;
+        }
+        if (g->chapter < 6) {
+            game_start_dialogue(g, CONS_PIEUP, 0, "출렁출렁! 나룻배는 아직 준비 중이에요. 별빛 축제가 끝나면 다시 와요!", DLG_VILLAGER_TALK, CONS_PIEUP);
+            return;
+        }
+        game_start_dialogue(g, CONS_PIEUP, 1, "출렁출렁! 남쪽 부두의 나룻배가 준비됐어요. 비밀 섬으로 출항할까요?", DLG_CH6_BOAT, 0);
+        dlg_add_choice(g, "출항한다!");
+        dlg_add_choice(g, "조금 이따가!");
+    } else if (g->flags & F_ISLAND_FREE) {
+        game_start_dialogue(g, CONS_PIEUP, 1, "출렁출렁! 달빛 물결을 따라 피클의 숲으로 돌아갈까요?", DLG_CH6_BOAT, 1);
+        dlg_add_choice(g, "출항한다!");
+        dlg_add_choice(g, "조금 더 있을래!");
+    } else {
+        game_start_dialogue(g, CONS_PIEUP, 0, "배는 부두에 대어 뒀어요. 제단의 수호자가 깨어나기 전엔 출항할 수 없어요!", DLG_VILLAGER_TALK, CONS_PIEUP);
+    }
+}
+
+static void ask_riddle(Game *g, int r)
+{
+    int i;
+    if (r < 0 || r >= ISLAND_RIDDLE_COUNT) return;
+    game_start_dialogue(g, r == 0 ? CONS_JIEUT : CONS_BIEUP, 1, island_riddle_q[r], DLG_RIDDLE_Q, r);
+    for (i = 0; i < 3; i++) dlg_add_choice(g, island_riddle_opt[r][i]);
+}
+
+static void shrine_offer(Game *g)
+{
+    if (g->flags & F_SSANG_AWAKENED) {
+        if (g->flags & F_SHRINE_DONE) {
+            game_start_dialogue(g, -1, 1, "진짜 조합의 성소가 환하게 빛나고 있어요! 우리의 모든 순간이 하나의 코드로 반짝여요.", DLG_VILLAGER_TALK, CONS_TIEUT);
+        } else {
+            game_start_dialogue(g, CONS_TIEUT, 1, "조합의 제단이 황금빛으로 숨 쉬고 있어요. ㅃ과 함께 제단을 깨울까요?", DLG_SHRINE_TALK, 0);
+            dlg_add_choice(g, "제단을 깨운다!");
+            dlg_add_choice(g, "잠깐만!");
+        }
+    } else {
+        char buf[160];
+        int n = ((g->rune_mask & 1) ? 1 : 0) + ((g->rune_mask & 2) ? 1 : 0) + ((g->rune_mask & 4) ? 1 : 0);
+        s_copy(buf, sizeof(buf), "고대 석상이 잠들어 있어요. 세 개의 룬을 모으면 깨어날 것 같아요... (룬 ");
+        s_cat_int(buf, sizeof(buf), n);
+        s_cat(buf, sizeof(buf), "/3)");
+        game_start_dialogue(g, -1, 0, buf, DLG_VILLAGER_TALK, CONS_TIEUT);
+    }
+}
+
+static void toggle_lantern(Game *g)
+{
+    if (!(g->flags & F_ISLAND_FREE)) {
+        game_start_dialogue(g, -1, 0, "황금 420 등불이 조용히 숨 쉬고 있어요. 진짜 조합의 성소가 열리면 다시 빛날 거예요.", DLG_VILLAGER_TALK, CONS_TIEUT);
+        return;
+    }
+    g->flags ^= F_ISLAND_LANTERN;
+    if (g->flags & F_ISLAND_LANTERN) {
+        game_toast(g, "황금 420 등불을 켰어요! 비밀 섬이 환하게 빛나요!");
+        sfx_emit(g, SFX_GOLD);
+        burst_particles(g, 17 * 16, 6 * 16, 12, 22, RGB8(255, 220, 90), 0);
+    } else {
+        game_toast(g, "황금 420 등불을 껐어요.");
+        sfx_emit(g, SFX_CLICK);
+    }
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+}
+
+static void light_brazier(Game *g, int idx)
+{
+    char buf[96];
+    int wx, wy, n = 0, i;
+    if (idx < 0 || idx >= BRAZIER_COUNT) return;
+    if (g->brazier_mask & (1 << idx)) {
+        game_toast(g, "이미 불이 타오르고 있어요!");
+        return;
+    }
+    g->brazier_mask |= (1 << idx);
+    brazier_center(idx, &wx, &wy);
+    sfx_emit(g, SFX_FIREWORK);
+    burst_particles(g, wx, wy - 8, 8, 18, RGB8(255, 180, 70), 2);
+    for (i = 0; i < BRAZIER_COUNT; i++) if (g->brazier_mask & (1 << i)) n++;
+    s_copy(buf, sizeof(buf), "고대 화로에 불이 타올랐다! (");
+    s_cat_int(buf, sizeof(buf), n);
+    s_cat(buf, sizeof(buf), "/3)");
+    game_toast(g, buf);
+    g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+    if (g->brazier_mask == 7 && !(g->rune_mask & 4)) {
+        set_rune(g, 4);
+        game_toast(g, "세 화로의 불빛이 하나로! 고대 석상 룬을 얻었다!");
+        sfx_emit(g, SFX_GOLD);
+    }
+}
+
+static void island_talk(Game *g, int c)
+{
+    char buf[256];
+    if (c == CONS_PIEUP) { boat_offer(g); return; }
+    if (c == CONS_TIEUT) {
+        if (g->chapter == 7) {
+            int n = ((g->rune_mask & 1) ? 1 : 0) + ((g->rune_mask & 2) ? 1 : 0) + ((g->rune_mask & 4) ? 1 : 0);
+            s_copy(buf, sizeof(buf), "고대 룬 ");
+            s_cat_int(buf, sizeof(buf), n);
+            s_cat(buf, sizeof(buf), "/3! ㅈ·ㅂ 수수께끼, 섬 물고기, 화로 세 곳을 모두 챙겨요!");
+            game_start_dialogue(g, c, 1, buf, DLG_VILLAGER_TALK, c);
+        } else if (g->chapter == 8) {
+            if (g->flags & F_SHRINE_DONE)
+                game_start_dialogue(g, c, 1, "진짜 조합의 성소가 활짝 열렸어요! 이제 비밀 섬을 자유롭게 여행해요!", DLG_VILLAGER_TALK, c);
+            else
+                game_start_dialogue(g, c, 1, "ㅃ과 함께 조합의 제단 앞으로 가요! 제단에 손을 올리면 모든 기억이 하나가 돼요!", DLG_VILLAGER_TALK, c);
+        } else {
+            game_start_dialogue(g, c, 1, "비밀 섬은 언제 와도 반짝여요! 제단 옆 황금 420 등불도 껐다 켰다 해 봐요!", DLG_VILLAGER_TALK, c);
+        }
+        return;
+    }
+    if (c == CONS_JIEUT) {
+        if (g->riddle_mask & 1)
+            game_start_dialogue(g, c, 1, "네가 맞힌 수수께끼 룬, 참 예뻐! ㅂ 비읍이에게도 가 봐!", DLG_VILLAGER_TALK, c);
+        else
+            game_start_script(g, kRiddleJieutIntro, SCRIPT_LEN(kRiddleJieutIntro), DLG_NONE, 0);
+        return;
+    }
+    if (c == CONS_BIEUP) {
+        if (g->riddle_mask & 2)
+            game_start_dialogue(g, c, 1, "두 수수께끼 모두 통과! 유적이 반짝반짝 빛나고 있어!", DLG_VILLAGER_TALK, c);
+        else
+            game_start_script(g, kRiddleBieupIntro, SCRIPT_LEN(kRiddleBieupIntro), DLG_NONE, 0);
+        return;
+    }
+    if (c == CONS_SSANG) {
+        if (g->flags & F_SHRINE_DONE)
+            game_start_dialogue(g, c, 1, "빠밤! 우리가 함께 만든 모든 순간이 하나의 코드야! 제단 옆 황금 420 등불도 껐다 켰다 해 봐!", DLG_VILLAGER_TALK, c);
+        else
+            game_start_dialogue(g, c, 1, "빠밤! 나는 쌍비읍의 수호자 빠밤이야. ㅌ 트래버와 함께 조합의 제단으로 와!", DLG_VILLAGER_TALK, c);
+        return;
+    }
 }
 
 static void trigger_gold_glow(Game *g)
@@ -1712,9 +2385,10 @@ static void quiz_finish(Game *g)
 void game_talk_to(Game *g, int c)
 {
     char buf[256];
-    if (c < 0 || c >= CONS_COUNT) return;
-    g->met_mask |= (uint16_t)(1u << c);
+    if (c < 0 || c >= CONS_TOTAL) return;
+    if (c < CONS_COUNT) g->met_mask |= (uint16_t)(1u << c);
     if (g->friendship[c] < 5) g->friendship[c]++;
+    if (g->area == 1) { island_talk(g, c); return; }
 
     /* ---------- Chapter 1: 도착 ---------- */
     if (g->chapter == 1) {
@@ -1853,11 +2527,37 @@ void game_talk_to(Game *g, int c)
         return;
     }
 
-    /* ---------- Free play ---------- */
-    if (c == CONS_IEUNG) {
-        game_start_dialogue(g, c, 1, kChat[c][6], DLG_VILLAGER_TALK, c);
-    } else {
-        game_start_dialogue(g, c, 1, kChat[c][6], DLG_VILLAGER_TALK, c);
+    /* ---------- Chapter 6: 등대 너머의 항해 (village) ---------- */
+    if (g->chapter == 6) {
+        if (c == CONS_TIEUT) {
+            if (g->flags & F_CH6_MESSAGE)
+                game_start_dialogue(g, c, 1, "남쪽 부두의 ㅍ 피읖이에게 가서 배를 타요! 비밀 섬에 잊힌 15번째 자음이 잠들어 있대요!", DLG_VILLAGER_TALK, c);
+            else
+                game_start_dialogue(g, c, 0, "420 등대의 황금 메시지를 ㅋ 키보드와 함께 풀어 봐요!", DLG_VILLAGER_TALK, c);
+        } else if (c == CONS_KIEUK) {
+            game_start_dialogue(g, c, 1, "삐빅! 그 황금 메시지는 조합 4KB에 저장해 뒀어요. 남쪽 부두의 ㅍ 피읖이가 기다려요!", DLG_VILLAGER_TALK, c);
+        } else if (c == CONS_PIEUP) {
+            boat_offer(g);
+        } else if (c < CONS_COUNT) {
+            game_start_dialogue(g, c, 0, kChat6[c], DLG_VILLAGER_TALK, c);
+        }
+        return;
+    }
+
+    /* ---------- Free play (after the true ending) ---------- */
+    if (c == CONS_PIEUP) {
+        boat_offer(g);
+        return;
+    }
+    if (c == CONS_SSANG) {
+        game_start_dialogue(g, c, 1, cons_fav[CONS_SSANG], DLG_VILLAGER_TALK, c);
+        return;
+    }
+    if (c < CONS_COUNT) {
+        if (c == CONS_TIEUT && (g->flags & F_TRUE_ENDING))
+            game_start_dialogue(g, c, 1, "진짜 조합의 성소가 열렸어요! 비밀 섬에도 ㅍ 피읖이의 배로 언제든 갈 수 있어요!", DLG_VILLAGER_TALK, c);
+        else
+            game_start_dialogue(g, c, 1, kChat[c][6], DLG_VILLAGER_TALK, c);
     }
 }
 
@@ -1964,6 +2664,31 @@ static void story_dialogue_choice(Game *g, int action, int arg, int idx, const c
         case DLG_TRAVER_FEST:
             if (idx == 0) game_start_festival(g);
             break;
+        case DLG_CH6_BOAT:
+            if (idx == 0) start_boat(g, arg);
+            else sfx_emit(g, SFX_CLICK);
+            break;
+        case DLG_RIDDLE_OPEN:
+            if (idx == 0) ask_riddle(g, arg);
+            break;
+        case DLG_RIDDLE_Q: {
+            int correct = (arg >= 0 && arg < ISLAND_RIDDLE_COUNT) ? (idx == island_riddle_ans[arg]) : 0;
+            const char *txt;
+            if (correct) { g->riddle_mask |= (1 << arg); sfx_emit(g, SFX_CHIME); g->cheer = clampi(g->cheer + 4, 0, CHEER_MAX); }
+            else sfx_emit(g, SFX_ERROR);
+            if (arg == 0)
+                txt = correct ? "정답! ㅂ 두 개가 겹치면 ㅃ! 벽화에 커다란 ㅃ을 그려 뒀어요."
+                              : "앗, 다시 생각해 봐요! ㅂ이 두 개 겹치면 어떤 글자일까요?";
+            else
+                txt = correct ? "정답! ㅃ 빠밤이는 '조합의 마음'을 지켜! 이제 둘 다 통과했네!"
+                              : "음... 보물 상자나 도토리 창고는 아니야! 다시 생각해 봐!";
+            game_start_dialogue(g, arg == 0 ? CONS_JIEUT : CONS_BIEUP, correct ? 1 : 0, txt,
+                                DLG_RIDDLE_FB, arg * 2 + (correct ? 1 : 0));
+            break;
+        }
+        case DLG_SHRINE_TALK:
+            if (idx == 0) game_start_script(g, kShrineActivate, SCRIPT_LEN(kShrineActivate), DLG_TRUE_FINALE, 0);
+            break;
         default:
             break;
     }
@@ -2043,6 +2768,30 @@ static void story_dialogue_done(Game *g, int action, int arg)
         case DLG_TREE_TALK:
             if (g->chapter == 5 && !g->finale_started) start_finale(g);
             break;
+        case DLG_CH6_MESSAGE:
+            g->flags |= F_CH6_MESSAGE;
+            game_toast(g, "황금 메시지 해독 완료! 남쪽 부두의 ㅍ 피읖이를 찾아요!");
+            sfx_emit(g, SFX_CHIME);
+            g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
+            break;
+        case DLG_RIDDLE_FB:
+            if (arg & 1) {
+                if (g->riddle_mask == 3 && !(g->rune_mask & 1)) {
+                    set_rune(g, 1);
+                    game_toast(g, "두 수수께끼 통과! 고대 석상 룬을 얻었다! (수수께끼 룬)");
+                    sfx_emit(g, SFX_GOLD);
+                    burst_particles(g, g->px, g->py - 14, 10, 20, RGB8(255, 220, 90), 0);
+                } else {
+                    game_toast(g, "수수께끼 룬 조각 하나를 맞혔어요! 다른 친구에게도 가 봐요!");
+                }
+            }
+            break;
+        case DLG_SSANG_AWAKEN:
+            start_ch8(g);
+            break;
+        case DLG_TRUE_FINALE:
+            start_true_ending(g);
+            break;
         default:
             break;
     }
@@ -2071,10 +2820,11 @@ static ActionInfo compute_action(const Game *g)
     best.kind = ACT_NONE; best.arg = 0; best.wx = g->px; best.wy = g->py - 30; best.hy = 0;
     if (g->state != ST_PLAY || g->bot_mode != BOT_HUD || g->dlg.active) return best;
 
-    /* NPCs */
-    for (i = 0; i < CONS_COUNT; i++) {
+    /* NPCs (island NPC set is restricted by npc_active) */
+    for (i = 0; i < CONS_TOTAL; i++) {
         int wx, wy, hop;
         int d;
+        if (!npc_active(g, i)) continue;
         npc_pos(g, i, &wx, &wy, &hop);
         d = dist2(g->px, g->py, wx, wy);
         if (d <= 24 * 24 && d < bestd) {
@@ -2082,58 +2832,109 @@ static ActionInfo compute_action(const Game *g)
             best.wx = wx; best.wy = wy - 30; best.hy = 0; bestd = d;
         }
     }
-    /* structures */
-    for (i = 0; i < STR_COUNT_TOTAL; i++) {
-        const StructureDef *d = &str_defs[i];
-        int ax, ay, dd, kind = ACT_NONE, hy = 36;
-        if (d->kind == STR_COTTAGE) continue;
-        structure_anchor(i, &ax, &ay);
-        dd = dist2(g->px, g->py, ax, ay);
-        switch (d->kind) {
-            case STR_HOUSE: kind = ACT_HOUSE_DOOR; hy = 34; break;
-            case STR_SHOP: kind = ACT_SHOP_DOOR; hy = 34; break;
-            case STR_SERVER: kind = ACT_SERVER_DOOR; hy = 32; break;
-            case STR_LIGHTHOUSE: kind = ACT_LIGHTHOUSE; hy = 68; break;
-            case STR_JOHAB: kind = ACT_JOHAB; hy = 58; break;
-            default: break;
+
+    if (g->area == 1) {
+        /* island structures: 조합의 제단, 황금 420 등불 */
+        for (i = 0; i < ISLAND_STR_COUNT; i++) {
+            const StructureDef *d = &island_str_defs[i];
+            int ax, ay, dd, kind = ACT_NONE, hy = 36;
+            island_structure_anchor(i, &ax, &ay);
+            dd = dist2(g->px, g->py, ax, ay);
+            if (d->kind == STR_SHRINE) { kind = ACT_SHRINE; hy = 58; }
+            else if (d->kind == STR_LANTERN) { kind = ACT_LANTERN; hy = 54; }
+            if (kind == ACT_NONE) continue;
+            if (dd <= 22 * 22 && dd < bestd) {
+                best.kind = kind; best.arg = i;
+                best.wx = ax; best.wy = ay - hy; best.hy = 0; bestd = dd;
+            }
         }
-        if (kind == ACT_NONE) continue;
-        if (dd <= 22 * 22 && dd < bestd) {
-            best.kind = kind; best.arg = i;
-            best.wx = ax; best.wy = ay - hy; best.hy = 0; bestd = dd;
+        /* three shrine braziers (unlit only) */
+        for (i = 0; i < BRAZIER_COUNT; i++) {
+            int bx, by, dd;
+            if (g->brazier_mask & (1 << i)) continue;
+            if (g->chapter < 7) continue;
+            brazier_center(i, &bx, &by);
+            dd = dist2(g->px, g->py, bx, by);
+            if (dd <= 17 * 17 && dd < bestd) {
+                best.kind = ACT_BRAZIER; best.arg = i;
+                best.wx = bx; best.wy = by - 22; best.hy = 0; bestd = dd;
+            }
+        }
+        /* island dock boat: back to the village once free travel is unlocked */
+        if (g->flags & F_ISLAND_FREE) {
+            int bx, by, dd;
+            boat_pos(g, &bx, &by);
+            dd = dist2(g->px, g->py, bx, by);
+            if (dd <= 24 * 24 && dd - 200 < bestd) {
+                best.kind = ACT_BOAT; best.arg = 1;
+                best.wx = bx; best.wy = by - 20; best.hy = 0; bestd = dd - 200;
+            }
+        }
+    } else {
+        /* village structures */
+        for (i = 0; i < STR_COUNT_TOTAL; i++) {
+            const StructureDef *d = &str_defs[i];
+            int ax, ay, dd, kind = ACT_NONE, hy = 36;
+            if (d->kind == STR_COTTAGE) continue;
+            structure_anchor(i, &ax, &ay);
+            dd = dist2(g->px, g->py, ax, ay);
+            switch (d->kind) {
+                case STR_HOUSE: kind = ACT_HOUSE_DOOR; hy = 34; break;
+                case STR_SHOP: kind = ACT_SHOP_DOOR; hy = 34; break;
+                case STR_SERVER: kind = ACT_SERVER_DOOR; hy = 32; break;
+                case STR_LIGHTHOUSE: kind = ACT_LIGHTHOUSE; hy = 68; break;
+                case STR_JOHAB: kind = ACT_JOHAB; hy = 58; break;
+                default: break;
+            }
+            if (kind == ACT_NONE) continue;
+            if (dd <= 22 * 22 && dd < bestd) {
+                best.kind = kind; best.arg = i;
+                best.wx = ax; best.wy = ay - hy; best.hy = 0; bestd = dd;
+            }
+        }
+        /* flower beds */
+        for (i = 0; i < BED_COUNT; i++) {
+            int bx, by, dd;
+            bed_center(i, &bx, &by);
+            dd = dist2(g->px, g->py, bx, by);
+            if (dd <= 21 * 21 && dd < bestd) {
+                best.kind = ACT_FLOWER; best.arg = i;
+                best.wx = bx; best.wy = by - 26; best.hy = 0; bestd = dd;
+            }
+        }
+        /* gather spots */
+        for (i = 0; i < GATHER_COUNT; i++) {
+            int sx, sy, dd;
+            if (g->gather_mask & (1 << i)) continue;
+            spot_center(i, &sx, &sy);
+            dd = dist2(g->px, g->py, sx, sy);
+            if (dd <= 17 * 17 && dd < bestd) {
+                best.kind = ACT_GATHER; best.arg = i;
+                best.wx = sx; best.wy = sy - 22; best.hy = 0; bestd = dd;
+            }
+        }
+        /* village pond boat icon: available from Chapter 6 onwards */
+        if (g->chapter >= 6) {
+            int bx, by, dd;
+            boat_pos(g, &bx, &by);
+            dd = dist2(g->px, g->py, bx, by);
+            if (dd <= 24 * 24 && dd - 200 < bestd) {
+                best.kind = ACT_BOAT; best.arg = 0;
+                best.wx = bx; best.wy = by - 20; best.hy = 0; bestd = dd - 200;
+            }
         }
     }
-    /* flower beds */
-    for (i = 0; i < BED_COUNT; i++) {
-        int bx, by, dd;
-        bed_center(i, &bx, &by);
-        dd = dist2(g->px, g->py, bx, by);
-        if (dd <= 21 * 21 && dd < bestd) {
-            best.kind = ACT_FLOWER; best.arg = i;
-            best.wx = bx; best.wy = by - 26; best.hy = 0; bestd = dd;
-        }
-    }
-    /* gather spots */
-    for (i = 0; i < GATHER_COUNT; i++) {
-        int sx, sy, dd;
-        if (g->gather_mask & (1 << i)) continue;
-        spot_center(i, &sx, &sy);
-        dd = dist2(g->px, g->py, sx, sy);
-        if (dd <= 17 * 17 && dd < bestd) {
-            best.kind = ACT_GATHER; best.arg = i;
-            best.wx = sx; best.wy = sy - 22; best.hy = 0; bestd = dd;
-        }
-    }
-    /* pond fishing: any 4-neighbour tile of the player is water */
+
+    /* water fishing: any 4-neighbour tile of the player is water ('~') */
     {
         int ptx = g->px >> 4, pty = g->py >> 4;
         static const int ddx[4] = { 1, -1, 0, 0 }, ddy[4] = { 0, 0, 1, -1 };
         int k;
         for (k = 0; k < 4; k++) {
-            if (map_char(ptx + ddx[k], pty + ddy[k]) == '~') {
+            if (map_char_cur(g, ptx + ddx[k], pty + ddy[k]) == '~') {
                 int dd = 18 * 18 - 1;
                 if (dd < bestd) {
-                    best.kind = ACT_FISH; best.arg = 0;
+                    best.kind = ACT_FISH; best.arg = g->area;
                     best.wx = g->px; best.wy = g->py - 28; best.hy = 0; bestd = dd;
                 }
                 break;
@@ -2186,25 +2987,37 @@ static void fish_miss(Game *g)
 
 static void fish_success(Game *g)
 {
-    char buf[96];
+    char buf[128];
     int roll = (int)(rng_next(g) % 100);
-    int kind = roll < 6 ? 2 : (roll < 20 ? 1 : 0);
+    int island = (g->area == 1);
+    int kind, rune = 0;
+    if (island) kind = (roll < 10) ? 5 : ((roll < 38) ? 4 : 3);
+    else kind = (roll < 6) ? 2 : ((roll < 20) ? 1 : 0);
     g->fish_phase = 2;
     g->fish_timer = 0;
     g->fish_kind = kind;
     g->fish++;
     if (kind == 1) g->fish_m2++;
     if (kind == 2) g->fish_gold++;
+    if (kind == 4) g->fish_m4++;
+    if (kind == 5) g->fish_shark++;
     g->coins += (uint32_t)fish_reward[kind];
     if (g->coins > (uint32_t)COINS_MAX) g->coins = COINS_MAX;
-    if ((g->flags & F_QS_ACTIVE) && !(g->flags & F_QS_DONE) && g->quest_fish < 2) g->quest_fish++;
+    if (!island && (g->flags & F_QS_ACTIVE) && !(g->flags & F_QS_DONE) && g->quest_fish < 2) g->quest_fish++;
+    if (island && kind >= 4 && (g->flags & F_ISLAND_REACHED) && !(g->flags & F_RUNE_FISH)) {
+        set_rune(g, 2);
+        rune = 1;
+        sfx_emit(g, SFX_GOLD);
+    }
     sfx_emit(g, SFX_CATCH);
     burst_particles(g, g->px, g->py - 16, 6, 14,
-                    kind == 2 ? RGB8(255, 220, 80) : (kind == 1 ? RGB8(140, 230, 255) : RGB8(255, 255, 255)), 0);
+                    (kind == 2 || kind == 5) ? RGB8(255, 220, 80)
+                                             : (kind == 1 || kind == 4 ? RGB8(140, 230, 255) : RGB8(255, 255, 255)), 0);
     s_copy(buf, sizeof(buf), fish_name[kind]);
     s_cat(buf, sizeof(buf), "를 잡았다! +");
     s_cat_int(buf, sizeof(buf), fish_reward[kind]);
     s_cat(buf, sizeof(buf), "c");
+    if (rune) s_cat(buf, sizeof(buf), " · 룬 획득!");
     game_toast(g, buf);
     g->save_request = 1; g->save_dirty = 1; g->save_manual = 0;
 }
@@ -2337,16 +3150,35 @@ static void update_house(Game *g, const GameInput *in)
 static void update_dex(Game *g, const GameInput *in)
 {
     if (in->keys_down & (GK_B | GK_Y)) { g->bot_mode = BOT_HUD; sfx_emit(g, SFX_CLICK); return; }
-    if (in->keys_down & GK_RIGHT) { if (g->dex_sel % 2 == 0 && g->dex_sel < CONS_COUNT - 1) g->dex_sel++; sfx_emit(g, SFX_CLICK); }
-    if (in->keys_down & GK_LEFT)  { if (g->dex_sel % 2 == 1) g->dex_sel--; sfx_emit(g, SFX_CLICK); }
-    if (in->keys_down & GK_DOWN)  { if (g->dex_sel < CONS_COUNT - 2) g->dex_sel += 2; sfx_emit(g, SFX_CLICK); }
-    if (in->keys_down & GK_UP)    { if (g->dex_sel >= 2) g->dex_sel -= 2; sfx_emit(g, SFX_CLICK); }
+    if (g->dex_sel == CONS_SSANG) {
+        /* legendary ㅃ chip above the grid */
+        if (in->keys_down & (GK_DOWN | GK_LEFT | GK_RIGHT)) { g->dex_sel = 0; sfx_emit(g, SFX_CLICK); }
+        if (in->keys_down & GK_UP) sfx_emit(g, SFX_CLICK);
+    } else {
+        if (in->keys_down & GK_RIGHT) { if (g->dex_sel % 2 == 0 && g->dex_sel < CONS_COUNT - 1) g->dex_sel++; sfx_emit(g, SFX_CLICK); }
+        if (in->keys_down & GK_LEFT)  { if (g->dex_sel % 2 == 1) g->dex_sel--; sfx_emit(g, SFX_CLICK); }
+        if (in->keys_down & GK_DOWN)  { if (g->dex_sel < CONS_COUNT - 2) g->dex_sel += 2; sfx_emit(g, SFX_CLICK); }
+        if (in->keys_down & GK_UP) {
+            if (g->dex_sel >= 2) g->dex_sel -= 2;
+            else if (g->flags & F_SSANG_AWAKENED) g->dex_sel = CONS_SSANG;
+            sfx_emit(g, SFX_CLICK);
+        }
+    }
     if (in->keys_down & GK_A) { sfx_emit(g, SFX_TALK); }
     if (in->touch_down) {
         int i;
         if (in->tx >= DEX_CLOSE_X && in->tx < DEX_CLOSE_X + DEX_CLOSE_W &&
             in->ty >= DEX_CLOSE_Y && in->ty < DEX_CLOSE_Y + DEX_CLOSE_H) {
             g->bot_mode = BOT_HUD; sfx_emit(g, SFX_CLICK); return;
+        }
+        {
+            int rx, ry, rw, rh;
+            dex_legend_rect(&rx, &ry, &rw, &rh);
+            if (in->tx >= rx && in->tx < rx + rw && in->ty >= ry && in->ty < ry + rh) {
+                g->dex_sel = CONS_SSANG;
+                sfx_emit(g, SFX_CLICK);
+                return;
+            }
         }
         for (i = 0; i < CONS_COUNT; i++) {
             int rx, ry, rw, rh;
@@ -2495,6 +3327,21 @@ int game_action(Game *g)
                 game_start_dialogue(g, -1, 1, "조합의 나무가 오늘도 반짝반짝! 와 줘서 고마워요!", DLG_VILLAGER_TALK, CONS_TIEUT);
             }
             break;
+        case ACT_SHRINE:
+            sfx_emit(g, SFX_CLICK);
+            shrine_offer(g);
+            break;
+        case ACT_LANTERN:
+            sfx_emit(g, SFX_CLICK);
+            toggle_lantern(g);
+            break;
+        case ACT_BRAZIER:
+            light_brazier(g, arg);
+            break;
+        case ACT_BOAT:
+            sfx_emit(g, SFX_CLICK);
+            boat_offer(g);
+            break;
         default:
             break;
     }
@@ -2589,8 +3436,22 @@ int game_continue(Game *g)
     g->finale_started = 0;
     g->credits_timer = 0;
     g->part_n = 0;
+    g->boat_frames = 0;
+    g->boat_dir = 0;
+    g->true_end_frames = 0;
     if (g->chapter == 5) g->day_time = DAY_NIGHT;
-    game_toast(g, "다시 오신 걸 환영해요!");
+    if (g->chapter == 8 && (g->flags & F_SHRINE_DONE) && !(g->flags & F_TRUE_ENDING)) {
+        /* saved mid-true-ending: resume the grand golden fireworks scene */
+        g->bot_mode = BOT_TRUE_ENDING;
+        g->true_end_frames = 0;
+        g->dlg.active = 0;
+        g->dlg.script = 0;
+    } else if (g->chapter == 6 && !(g->flags & F_CH6_STARTED)) {
+        /* v1.0.0 save that finished Ch.5 (old free play) -> immediately begin Ch.6 */
+        start_ch6(g);
+    } else if (g->bot_mode != BOT_TRUE_ENDING) {
+        game_toast(g, "다시 오신 걸 환영해요!");
+    }
     sfx_emit(g, SFX_CHIME);
     return 1;
 }
@@ -2758,6 +3619,11 @@ static void story_check(Game *g)
     if (g->chapter == 5 && !g->finale_started) {
         if (g->festival_frames >= FESTIVAL_FRAMES) start_finale(g);
     }
+    /* Ch.7: all three ancient runes -> awaken the sleeping 15th Pickle ㅃ */
+    if (g->area == 1 && g->chapter == 7 && g->rune_mask == 7 && !(g->flags & F_SSANG_AWAKENED)) {
+        start_awaken(g);
+        return;
+    }
 }
 
 static void update_play(Game *g, const GameInput *in)
@@ -2789,13 +3655,18 @@ static void update_play(Game *g, const GameInput *in)
         }
     }
 
-    /* festival timers & fireworks */
+    /* festival / true-ending fireworks */
     if (g->chapter == 5 && !g->finale_started) g->festival_frames++;
-    if ((g->chapter == 5 || g->bot_mode == BOT_CREDITS) && (g->frames % 24) == 0) {
-        int fx = 130 + (int)(rng_next(g) % 120);
-        int fy = 128 + (int)(rng_next(g) % 56);
-        static const int cols[3] = { 0 };
-        (void)cols;
+    if ((g->chapter == 5 || g->bot_mode == BOT_CREDITS ||
+         (g->area == 1 && (g->flags & F_TRUE_ENDING))) && (g->frames % 24) == 0) {
+        int fx, fy;
+        if (g->area == 1) {
+            fx = 104 + (int)(rng_next(g) % 136);
+            fy = 68 + (int)(rng_next(g) % 64);
+        } else {
+            fx = 130 + (int)(rng_next(g) % 120);
+            fy = 128 + (int)(rng_next(g) % 56);
+        }
         burst_particles(g, fx, fy, 8, 22, RGB8(255, 214, 90), 1);
         sfx_emit(g, SFX_FIREWORK);
     }
@@ -2853,6 +3724,12 @@ static void update_play(Game *g, const GameInput *in)
             break;
         case BOT_PICKER:
             picker_update(g, in);
+            break;
+        case BOT_BOAT:
+            boat_update(g, in);
+            break;
+        case BOT_TRUE_ENDING:
+            true_end_update(g, in);
             break;
         default:
             break;
@@ -2967,10 +3844,18 @@ int game_story_audit(void)
     bad += audit_script(kQuizFail, SCRIPT_LEN(kQuizFail));
     bad += audit_script(kFestOpen, SCRIPT_LEN(kFestOpen));
     bad += audit_script(kFinale, SCRIPT_LEN(kFinale));
+    /* v1.1.0 expansion scripts */
+    bad += audit_script(kScriptCh6, SCRIPT_LEN(kScriptCh6));
+    bad += audit_script(kIslandArrive, SCRIPT_LEN(kIslandArrive));
+    bad += audit_script(kRiddleJieutIntro, SCRIPT_LEN(kRiddleJieutIntro));
+    bad += audit_script(kRiddleBieupIntro, SCRIPT_LEN(kRiddleBieupIntro));
+    bad += audit_script(kAwaken, SCRIPT_LEN(kAwaken));
+    bad += audit_script(kShrineActivate, SCRIPT_LEN(kShrineActivate));
     for (i = 0; i < CONS_COUNT; i++) {
         int ch;
         for (ch = 1; ch <= 6; ch++)
             if (kChat[i][ch] && audit_text(kChat[i][ch], 4, 0)) bad++;
+        if (audit_text(kChat6[i], 4, 0)) bad++;
         if (audit_text(cons_fav[i], 2, 0)) bad++;
         if (audit_text(cons_greet[i], 2, 0)) bad++;
         if (audit_text(kGreet2[i], 4, 0)) bad++;
@@ -2979,17 +3864,39 @@ int game_story_audit(void)
         if (gfx_text_width(cons_name[i], 1) > 100) bad++;
         if (gfx_text_width(cons_role[i], 1) > 110) bad++;
     }
+    for (i = CONS_COUNT; i < CONS_TOTAL; i++) {
+        if (audit_text(cons_fav[i], 2, 0)) bad++;
+        if (audit_text(cons_greet[i], 2, 0)) bad++;
+        if (gfx_text_width(cons_name[i], 1) > 100) bad++;
+        if (gfx_text_width(cons_role[i], 1) > 110) bad++;
+    }
+    for (i = 0; i < CONS_COUNT; i++) if (gfx_text_width(cons_fav[i], 1) > 244) bad++;
+    if (gfx_text_width(cons_fav[CONS_SSANG], 1) > 244) bad++;
     for (i = 0; i < 3; i++) {
         if (audit_text(quiz_q[i], 4, 3)) bad++;
         if (gfx_text_width(quiz_opt[i][0], 1) > DLG_BTN_W - 12 ||
             gfx_text_width(quiz_opt[i][1], 1) > DLG_BTN_W - 12 ||
             gfx_text_width(quiz_opt[i][2], 1) > DLG_BTN_W - 12) bad++;
     }
+    for (i = 0; i < ISLAND_RIDDLE_COUNT; i++) {
+        if (audit_text(island_riddle_q[i], 4, 3)) bad++;
+        if (gfx_text_width(island_riddle_opt[i][0], 1) > DLG_BTN_W - 12 ||
+            gfx_text_width(island_riddle_opt[i][1], 1) > DLG_BTN_W - 12 ||
+            gfx_text_width(island_riddle_opt[i][2], 1) > DLG_BTN_W - 12) bad++;
+    }
+    /* dlg_add_choice labels used by the expansion */
+    {
+        static const char *const extra_choices[] = {
+            "출항한다!", "조금 이따가!", "조금 더 있을래!", "제단을 깨운다!", "잠깐만!"
+        };
+        for (i = 0; i < (int)(sizeof(extra_choices) / sizeof(extra_choices[0])); i++)
+            if (gfx_text_width(extra_choices[i], 1) > DLG_BTN_W - 12) bad++;
+    }
     for (i = 0; i < FURN_COUNT; i++) {
         if (gfx_text_width(furn_name[i], 1) > 96) bad++;
         if (gfx_text_width(furn_desc[i], 1) > 96) bad++;
     }
-    for (i = 0; i < 3; i++) if (gfx_text_width(fish_name[i], 1) > 200) bad++;
+    for (i = 0; i < FISH_KIND_COUNT; i++) if (gfx_text_width(fish_name[i], 1) > 200) bad++;
     for (i = 0; i < PC_COUNT; i++) if (gfx_text_width(player_color_name[i], 1) > DLG_BTN_W - 12) bad++;
     return bad;
 }
