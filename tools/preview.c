@@ -1719,6 +1719,111 @@ static void test_v1_migration(void)
 }
 
 /* ======================================================================== */
+/*  checks: v1.1.1 hotfix — secret-island NPC coordinates                  */
+/* ======================================================================== */
+
+static void test_island_npc_tiles(void)
+{
+    Game g;
+    int i, c;
+    static uint8_t reach[WORLD_H][WORLD_W];
+    /* every active island Pickle and the exact tile it must stand on */
+    static const struct { int cons; int chapter; int tx, ty; } want[5] = {
+        { CONS_JIEUT, 7,  8,  6 },   /* ㅈ 지읒이 */
+        { CONS_BIEUP, 7, 14,  6 },   /* ㅂ 비읍이 — v1.1.1 hotfix: was (0,0) in the ocean */
+        { CONS_TIEUT, 7, 12, 12 },   /* ㅌ 트래버 (Ch.7) */
+        { CONS_PIEUP, 7, 10, 14 },   /* ㅍ 피읖이 */
+        { CONS_SSANG, 8, 13,  5 }    /* ㅃ 빠밤이 */
+    };
+    static const int ddx[4] = { 1, -1, 0, 0 };
+    static const int ddy[4] = { 0, 0, 1, -1 };
+
+    game_init(&g);
+    g.area = 1; g.chapter = 7;
+    g.flags |= F_ENDING_SEEN | F_CH6_STARTED | F_CH6_MESSAGE | F_ISLAND_REACHED;
+
+    /* flood fill walkable island tiles from the arrival dock tile (11,15) */
+    memset(reach, 0, sizeof(reach));
+    {
+        int qx[WORLD_W * WORLD_H], qy[WORLD_W * WORLD_H], qh = 0, qt = 0;
+        reach[15][11] = 1; qx[qt] = 11; qy[qt] = 15; qt++;
+        while (qh < qt) {
+            int x = qx[qh], y = qy[qh];
+            qh++;
+            for (i = 0; i < 4; i++) {
+                int nx = x + ddx[i], ny = y + ddy[i];
+                if (nx < 0 || ny < 0 || nx >= WORLD_W || ny >= WORLD_H) continue;
+                if (reach[ny][nx] || !map_walkable(&g, nx, ny)) continue;
+                reach[ny][nx] = 1;
+                qx[qt] = nx; qy[qt] = ny; qt++;
+            }
+        }
+    }
+    CHECK(map_char_cur(&g, 11, 15) == '=' && reach[15][11], "island dock (11,15) is walkable and is the BFS start");
+
+    for (i = 0; i < 5; i++) {
+        int wx = 0, wy = 0, hop = 0, tx, ty;
+        g.chapter = want[i].chapter;
+        if (want[i].cons == CONS_SSANG) {
+            g.flags &= ~F_SSANG_AWAKENED;
+            CHECK(!npc_active(&g, CONS_SSANG), "ㅃ sleeps (not active) before awakening");
+            g.flags |= F_SSANG_AWAKENED;
+        }
+        CHECK(npc_active(&g, want[i].cons), "island Pickle is active");
+        npc_pos(&g, want[i].cons, &wx, &wy, &hop);
+        tx = (wx - 8) / 16; ty = (wy - 12) / 16;
+        CHECK(wx == want[i].tx * 16 + 8 && wy == want[i].ty * 16 + 12, "island Pickle stands on the expected tile (regression pin)");
+        CHECK(tx >= 1 && ty >= 1 && tx < WORLD_W - 1 && ty < WORLD_H - 1, "island Pickle is not in the ocean corner / map edge");
+        CHECK(map_char_cur(&g, tx, ty) != '~' && map_tile_kind_cur(&g, tx, ty) != T_WATER,
+              "island Pickle tile is not ocean water");
+        CHECK(map_walkable(&g, tx, ty), "island Pickle stands on a walkable tile");
+        CHECK(reach[ty][tx], "island Pickle is reachable on foot from the dock");
+    }
+
+    /* Ch.8: ㅌ 트래버 moves to the shrine path (11,7) */
+    g.chapter = 8;
+    {
+        int wx = 0, wy = 0, hop = 0;
+        npc_pos(&g, CONS_TIEUT, &wx, &wy, &hop);
+        CHECK(wx == 11 * 16 + 8 && wy == 7 * 16 + 12, "Ch.8 ㅌ 트래버 stands by the shrine path (11,7)");
+        CHECK(map_walkable(&g, 11, 7) && reach[7][11], "Ch.8 ㅌ 트래버 tile is walkable and reachable");
+    }
+
+    /* ㅎ 히읗이 is a village-only Pickle: never active on the island and
+     * never parked at the old bogus ocean tile */
+    CHECK(!npc_active(&g, CONS_HIEUH), "ㅎ 히읗이 is not an island Pickle");
+    {
+        int wx = 0, wy = 0, hop = 0;
+        npc_pos(&g, CONS_HIEUH, &wx, &wy, &hop);
+        CHECK(wx == -200 && wy == -200, "ㅎ 히읗이 is off-screen on the island (not in the ocean)");
+    }
+    for (c = 0; c < CONS_TOTAL; c++) {
+        int wx = 0, wy = 0, hop = 0;
+        if (c == CONS_JIEUT || c == CONS_BIEUP || c == CONS_TIEUT || c == CONS_PIEUP || c == CONS_SSANG) continue;
+        CHECK(!npc_active(&g, c), "non-island Pickle inactive on the island");
+        npc_pos(&g, c, &wx, &wy, &hop);
+        CHECK(wx == -200 && wy == -200, "inactive Pickle is off-screen on the island");
+    }
+
+    /* standing on the walkable tile right below ㅂ (14,7) reaches its riddle */
+    {
+        Game h;
+        int arg = -1, act;
+        game_init(&h);
+        h.state = ST_PLAY; h.bot_mode = BOT_HUD;
+        h.area = 1; h.chapter = 7;
+        h.flags |= F_ISLAND_REACHED;
+        h.px = 14 * 16 + 8; h.py = 7 * 16 + 12;
+        h.cam_x_q8 = h.px << 8; h.camera_snap = 1;
+        CHECK(map_walkable(&h, 14, 7), "tile below ㅂ (14,7) is walkable");
+        act = game_get_action(&h, &arg);
+        CHECK(act == ACT_TALK && arg == CONS_BIEUP, "standing below ㅂ offers ACT_TALK for ㅂ 비읍이");
+        game_talk_to(&h, CONS_BIEUP);
+        CHECK(h.dlg.active && h.dlg.speaker == CONS_BIEUP, "ㅂ 비읍이 talks on the island from its real tile");
+    }
+}
+
+/* ======================================================================== */
 /*  checks: render smoke (all screens / phases / modes)                    */
 /* ======================================================================== */
 
@@ -2238,6 +2343,7 @@ int main(int argc, char **argv)
         test_house_bag_dex();
         test_save();
         test_v1_migration();
+        test_island_npc_tiles();
         test_render_smoke();
         printf("checks: %d run, %d failed\n", check_count, fail_count);
         if (fail_count) return 1;

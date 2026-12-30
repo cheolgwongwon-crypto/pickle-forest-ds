@@ -179,7 +179,7 @@ static void render_title_bottom(const Game *g, uint16_t *fb)
         game_pet_badge_line(g, badge);
         gfx_text_center(fb, VIEW_W / 2, 178, badge, RGB8(255, 210, 235), 1);
     } else {
-        gfx_text_center(fb, VIEW_W / 2, 178, "v1.1.0 · 비밀 섬 확장팩!", COL_DIM, 1);
+        gfx_text_center(fb, VIEW_W / 2, 178, "v1.1.1 · 비밀 섬 확장팩!", COL_DIM, 1);
     }
 }
 
@@ -1117,7 +1117,7 @@ static void render_house(const Game *g, uint16_t *fb)
 
 static const char *const kCreditBase[] = {
     "PICKLE FOREST DS",
-    "v1.1.0 · 모여봐요 피클의 숲 DS",
+    "v1.1.1 · 모여봐요 피클의 숲 DS",
     "",
     "우리는 다 만들지 않는다.",
     "우리는 조합한다.",
@@ -1139,7 +1139,7 @@ static const char *const kCreditBase[] = {
 
 static const char *const kCreditTrue[] = {
     "PICKLE FOREST DS",
-    "v1.1.0 · 모여봐요 피클의 숲 DS",
+    "v1.1.1 · 모여봐요 피클의 숲 DS",
     "",
     "우리는 다 만들지 않는다.",
     "우리는 조합한다.",
@@ -1276,7 +1276,7 @@ static void render_true_ending_bottom(const Game *g, uint16_t *fb)
     gfx_text_center(fb, VIEW_W / 2, 48, "우리가 함께 만든", COL_GOLD, 2);
     gfx_text_center(fb, VIEW_W / 2, 74, "모든 순간이", COL_GOLD, 2);
     gfx_text_center(fb, VIEW_W / 2, 100, "하나의 코드다", RGB8(255, 248, 214), 2);
-    gfx_text_center(fb, VIEW_W / 2, 128, "진짜 조합의 성소 · v1.1.0", RGB8(224, 204, 160), 1);
+    gfx_text_center(fb, VIEW_W / 2, 128, "진짜 조합의 성소 · v1.1.1", RGB8(224, 204, 160), 1);
     for (i = 0; i < CONS_TOTAL; i++) {
         int cx = 30 + i * 14;
         gfx_jamo_big(fb, cx - 5, 143, i, 1, cons_color(i), 0);
@@ -1396,7 +1396,7 @@ void ui_render_title_top(const Game *g, uint16_t *fb)
     gfx_text_center(fb, VIEW_W / 2, 18, "모여봐요", gold ? COL_GOLD : RGB8(255, 224, 150), 1);
     gfx_text_center_shadow(fb, VIEW_W / 2, 32, "피클의 숲", COL_WHITE, RGB8(30, 50, 90), 3);
     gfx_text_center(fb, VIEW_W / 2, 70, "PICKLE FOREST DS", gold ? COL_GOLD : RGB8(200, 226, 255), 1);
-    gfx_text_center(fb, VIEW_W / 2, 84, "v1.1.0 · 420 등대 너머의 비밀 섬", gold ? COL_GOLD : RGB8(255, 224, 150), 1);
+    gfx_text_center(fb, VIEW_W / 2, 84, "v1.1.1 · 420 등대 너머의 비밀 섬", gold ? COL_GOLD : RGB8(255, 224, 150), 1);
 
     /* drifting starlight motes */
     for (i = 0; i < 14; i++) {

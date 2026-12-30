@@ -1,5 +1,5 @@
 /*
- * game.h - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.0
+ * game.h - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.1
  * State, rolling-log 3D world data, story, save and renderers.
  * Nintendo DS / DSi homebrew, pure C99 core (no libnds dependency here).
  *

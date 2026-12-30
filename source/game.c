@@ -1,5 +1,5 @@
 /*
- * game.c - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.0
+ * game.c - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.1
  * Pure C99 game core: world map, story, dialogue scripts, fishing, house
  * decorating, dex, save file and TREVOR PET read-only link.
  * No libnds dependency: the exact same code runs in the NDS ROM and in the
@@ -559,11 +559,26 @@ int spot_center(int i, int *wx, int *wy)
     return 1;
 }
 
-/* island-specific NPC tiles (ㅌ 트래버, ㅍ 피읖이, ㅈ 지읒이, ㅂ 비읍이, ㅃ 빠밤이) */
+/* island-specific NPC tiles (ㅌ 트래버, ㅍ 피읖이, ㅈ 지읒이, ㅂ 비읍이, ㅃ 빠밤이)
+ * v1.1.1 hotfix: ㅂ 비읍이 (CONS_BIEUP = 5) stands on the shrine stone terrace
+ * (14, 6) — it was stuck in the ocean corner (0, 0) while ㅎ 히읗이 (CONS_HIEUH
+ * = 13, a village-only Pickle) held that tile. */
 static const uint8_t kIslandNpcTile[CONS_TOTAL][2] = {
-    { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
-    { 0, 0 }, { 8, 6 }, { 0, 0 }, { 0, 0 }, { 12, 12 }, { 10, 14 },
-    { 14, 6 }, { 13, 5 }
+    { 0, 0 },      /*  0 ㄱ 기역이  */
+    { 0, 0 },      /*  1 ㄴ 니은이  */
+    { 0, 0 },      /*  2 ㄷ 도토리  */
+    { 0, 0 },      /*  3 ㄹ 라임    */
+    { 0, 0 },      /*  4 ㅁ 미음이  */
+    { 14, 6 },     /*  5 ㅂ 비읍이  — 제단 돌바닥 */
+    { 0, 0 },      /*  6 ㅅ 소나    */
+    { 0, 0 },      /*  7 ㅇ 오목이  */
+    { 8, 6 },      /*  8 ㅈ 지읒이  */
+    { 0, 0 },      /*  9 ㅊ 치읓이  */
+    { 0, 0 },      /* 10 ㅋ 키보드  */
+    { 12, 12 },    /* 11 ㅌ 트래버  */
+    { 10, 14 },    /* 12 ㅍ 피읖이  */
+    { 0, 0 },      /* 13 ㅎ 히읗이  (마을 전용) */
+    { 13, 5 }      /* 14 ㅃ 빠밤이  */
 };
 
 void npc_pos(const Game *g, int cons, int *wx, int *wy, int *hop)

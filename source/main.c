@@ -1,5 +1,5 @@
 /*
- * main.c - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.0 platform layer
+ * main.c - PICKLE FOREST DS (모여봐요 피클의 숲 DS) v1.1.1 platform layer
  *
  * Real-hardware safety notes (same architecture as TREVOR TOWN DS / BUG CSI
  * DS / TREVOR PET DS, verified on a white DSi):
